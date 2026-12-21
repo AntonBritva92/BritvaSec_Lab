@@ -88,7 +88,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 2: Браузер",
     tags: ["смартфон", "дозволи"],
     file: "tools/08-permissions.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "09-fingerprint",
