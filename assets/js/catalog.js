@@ -145,7 +145,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 3: Механіки",
     tags: ["криптографія", "SHA-256", "AES"],
     file: "tools/13-webcrypto.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "14-evil-twin",

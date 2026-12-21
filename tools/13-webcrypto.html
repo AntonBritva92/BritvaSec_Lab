@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #13: Шифрування vs Хешування - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .mode-tab {
+      text-align: left;
+      padding: 13px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-tab:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .mode-tab.active { border-color: var(--accent); background: var(--accent-dim); }
+    .tab-kicker {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .tab-name { font-size: 0.94rem; font-weight: 700; }
+
+    .crypto-layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+    }
+
+    .code-area, .text-inp {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      outline: none;
+      resize: vertical;
+    }
+    .code-area:focus, .text-inp:focus { border-color: var(--accent); }
+
+    .split-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .hash-out {
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: #070b12;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.6;
+      word-break: break-all;
+      margin-top: 6px;
+    }
+
+    .hex-same { color: var(--text-muted); }
+    .hex-diff { color: var(--warn); background: rgba(251, 191, 36, 0.14); border-radius: 2px; }
+
+    .avalanche-box {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      margin-top: 14px;
+    }
+
+    .av-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .av-num { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .meta-pill {
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      word-break: break-all;
+    }
+    .meta-pill span { display: block; color: var(--text-muted); font-size: 0.68rem; margin-bottom: 2px; }
+
+    .aes-status {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      line-height: 1.45;
+    }
+    .st-ok { border-color: rgba(0, 229, 160, 0.5); color: var(--accent); }
+    .st-err { border-color: rgba(251, 113, 133, 0.55); color: var(--danger); }
+
+    .cmp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin-top: 8px;
+    }
+    .cmp-table th, .cmp-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .cmp-table th { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.72rem; }
+    .cmp-table tr:last-child td { border-bottom: none; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .mode-tabs, .crypto-layout, .split-inputs, .meta-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Web Crypto API - усі операції локально у браузері
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l3">ВПРАВА #13 - Рівень 3: Механіки</span>
+      </div>
+      <h1>Шифрування vs Хешування vs Кодування</h1>
+      <p>
+        Три базові поняття, які постійно плутають. Проклацай усі 3 лабораторії нижче на реальному Web Crypto API, щоб відчути різницю між оборотним кодуванням (Base64), незворотним відбитком (SHA-256) і справжнім шифруванням із ключем (AES-256-GCM).
+      </p>
+    </header>
+
+    <div class="mode-tabs" role="tablist">
+      <button type="button" class="mode-tab active" data-tab="b64">
+        <div class="tab-kicker"><span>1. КОДУВАННЯ</span><span id="badgeB64">відкрито</span></div>
+        <div class="tab-name">Base64 (без ключа)</div>
+      </button>
+      <button type="button" class="mode-tab" data-tab="sha">
+        <div class="tab-kicker"><span>2. ХЕШУВАННЯ</span><span id="badgeSha">не перевірено</span></div>
+        <div class="tab-name">SHA-256 і лавинний ефект</div>
+      </button>
+      <button type="button" class="mode-tab" data-tab="aes">
+        <div class="tab-kicker"><span>3. ШИФРУВАННЯ</span><span id="badgeAes">не перевірено</span></div>
+        <div class="tab-name">AES-256-GCM (з ключем)</div>
+      </button>
+    </div>
+
+    <div class="crypto-layout">
+      <main>
+        <!-- LAB 1: BASE64 -->
+        <section class="panel" id="panelB64">
+          <h2 style="font-size: 1.02rem; margin-bottom: 6px;">Base64 - це формат транспорту, а не захист</h2>
+          <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 14px;">
+            Введи будь-який текст українською чи латиницею. Base64 перетворює байти на ASCII-символи, щоб безпечно передавати їх у URL, JSON або пошті. Розкодувати це може будь-хто за мілісекунду без жодного пароля.
+          </p>
+
+          <label class="field-label" for="b64Plain">Звичайний текст (UTF-8):</label>
+          <textarea id="b64Plain" class="code-area" rows="3">Пароль від сейфа: 4815162342 (Base64 це НЕ сховає!)</textarea>
+
+          <div style="margin-top: 14px;">
+            <label class="field-label" for="b64Encoded">Результат Base64 (можеш редагувати для декодування):</label>
+            <textarea id="b64Encoded" class="code-area" rows="3" spellcheck="false"></textarea>
+          </div>
+
+          <div class="meta-grid">
+            <div class="meta-pill"><span>Розмір UTF-8</span><strong id="b64RawBytes">0 байт</strong></div>
+            <div class="meta-pill"><span>Розмір Base64 (+33%)</span><strong id="b64OutBytes">0 символів</strong></div>
+          </div>
+
+          <div id="b64Err" class="aes-status st-err hidden"></div>
+        </section>
+
+        <!-- LAB 2: SHA-256 -->
+        <section class="panel hidden" id="panelSha">
+          <h2 style="font-size: 1.02rem; margin-bottom: 6px;">Лавинний ефект SHA-256 (Avalanche Effect)</h2>
+          <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 14px;">
+            Зверни увагу: два тексти нижче відрізняються лише <strong>однією крапкою</strong> в кінці. Зміни будь-який символ і подивись, як повністю перевертається весь 256-бітний хеш. Зворотного шляху («розхешувати») не існує.
+          </p>
+
+          <div class="split-inputs">
+            <div>
+              <label class="field-label" for="shaInputA">Повідомлення A:</label>
+              <textarea id="shaInputA" class="code-area" rows="3">BritvaSec Lab 2026</textarea>
+              <div class="hash-out" id="shaOutA"></div>
+            </div>
+            <div>
+              <label class="field-label" for="shaInputB">Повідомлення B:</label>
+              <textarea id="shaInputB" class="code-area" rows="3">BritvaSec Lab 2026.</textarea>
+              <div class="hash-out" id="shaOutB"></div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn" id="shaFlipBtn">Зробити різницю в 1 символ</button>
+            <button type="button" class="btn" id="shaEqualBtn">Зробити тексти однаковими</button>
+          </div>
+
+          <div class="avalanche-box">
+            <div class="av-head">
+              <span style="font-size: 0.85rem; color: var(--text-muted);">Змінено бітів між хешами A та B:</span>
+              <span class="av-num" id="avPercent">0%</span>
+            </div>
+            <div class="progress-track" style="margin-bottom: 8px;">
+              <div class="progress-fill" id="avBar"></div>
+            </div>
+            <div id="avDetails" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);"></div>
+          </div>
+        </section>
+
+        <!-- LAB 3: AES-GCM -->
+        <section class="panel hidden" id="panelAes">
+          <h2 style="font-size: 1.02rem; margin-bottom: 6px;">Симетричне шифрування AES-256-GCM</h2>
+          <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 14px;">
+            Справжнє шифрування через Web Crypto API: з пароля через <code>PBKDF2 (100 000 ітерацій)</code> виводиться 256-бітний ключ, а режим <strong>GCM</strong> гарантує не лише конфіденційність, а й контроль цілісності.
+          </p>
+
+          <label class="field-label" for="aesPlain">Відкритий текст (Plaintext):</label>
+          <textarea id="aesPlain" class="code-area" rows="2">Зустріч о 19:00 біля станції Золоті Ворота.</textarea>
+
+          <div style="margin-top: 12px;">
+            <label class="field-label" for="aesPass">Секретний пароль (ключ шифрування):</label>
+            <input type="text" id="aesPass" class="text-inp" value="Kiev-Kompas-2026!" autocomplete="off" spellcheck="false">
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="aesEncBtn">Зашифрувати (AES-GCM)</button>
+            <button type="button" class="btn" id="aesDecBtn">Розшифрувати</button>
+            <button type="button" class="btn" id="aesTamperBtn" style="color: var(--danger); border-color: rgba(251, 113, 133, 0.45);">
+              Підмінити 1 байт шифротексту
+            </button>
+          </div>
+
+          <label class="field-label" for="aesCipher">Шифропакет (Base64: Salt 16Б + IV 12Б + Ciphertext + AuthTag 16Б):</label>
+          <textarea id="aesCipher" class="code-area" rows="3" spellcheck="false" placeholder="Натисни «Зашифрувати», щоб отримати шифротекст..."></textarea>
+
+          <div class="meta-grid">
+            <div class="meta-pill"><span>Випадкова сіль (Salt, HEX)</span><strong id="aesSaltHex">-</strong></div>
+            <div class="meta-pill"><span>Вектор ініціалізації (IV, HEX)</span><strong id="aesIvHex">-</strong></div>
+          </div>
+
+          <div id="aesStatus" class="aes-status hidden"></div>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Шпаргалка: у чому різниця</h2>
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>Метод</th>
+                <th>Ключ</th>
+                <th>Назад?</th>
+                <th>Для чого</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-family: var(--font-mono); color: var(--info);">Base64</td>
+                <td>Ні</td>
+                <td>Так</td>
+                <td>Передача даних у тексті</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); color: var(--warn);">SHA-256</td>
+                <td>Ні</td>
+                <td>Ні</td>
+                <td>Цілісність файлів, підписи</td>
+              </tr>
+              <tr>
+                <td style="font-family: var(--font-mono); color: var(--accent);">AES-GCM</td>
+                <td>Так</td>
+                <td>Так*</td>
+                <td>Захист секретів і трафіку</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 8px;">
+            *Тільки з правильним ключем і лише якщо шифротекст не змінювали по дорозі.
+          </p>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.95rem; margin-bottom: 6px;">3 експерименти, які варто зробити</h2>
+          <p style="font-size: 0.81rem; color: var(--text-muted); line-height: 1.5;">
+            1. У <strong>SHA-256</strong> зміни одну велику літеру на малу - зміниться близько 50% усіх 256 бітів.<br>
+            2. В <strong>AES-GCM</strong> натисни «Зашифрувати» двічі поспіль для того самого тексту - результат щоразу різний через новий випадковий <strong>IV</strong>.<br>
+            3. Натисни <strong>«Підмінити 1 байт»</strong> - AES-GCM миттєво виявить втручання і відмовиться видавати пошкоджені дані.
+          </p>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 8px;">
+            <span style="color: var(--text-muted);">Пройдено секцій:</span>
+            <strong id="secCounter" style="font-family: var(--font-mono); color: var(--accent);">1 / 3</strong>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="secBar" style="width: 33%;"></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "13-crypto";
+
+      const visited = new Set(["b64"]);
+      const tabs = document.querySelectorAll(".mode-tab");
+      const panels = {
+        b64: document.getElementById("panelB64"),
+        sha: document.getElementById("panelSha"),
+        aes: document.getElementById("panelAes")
+      };
+      const badges = {
+        b64: document.getElementById("badgeB64"),
+        sha: document.getElementById("badgeSha"),
+        aes: document.getElementById("badgeAes")
+      };
+
+      const secCounterEl = document.getElementById("secCounter");
+      const secBarEl = document.getElementById("secBar");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      // Base64 DOM
+      const b64Plain = document.getElementById("b64Plain");
+      const b64Encoded = document.getElementById("b64Encoded");
+      const b64RawBytes = document.getElementById("b64RawBytes");
+      const b64OutBytes = document.getElementById("b64OutBytes");
+      const b64Err = document.getElementById("b64Err");
+
+      // SHA-256 DOM
+      const shaInputA = document.getElementById("shaInputA");
+      const shaInputB = document.getElementById("shaInputB");
+      const shaOutA = document.getElementById("shaOutA");
+      const shaOutB = document.getElementById("shaOutB");
+      const shaFlipBtn = document.getElementById("shaFlipBtn");
+      const shaEqualBtn = document.getElementById("shaEqualBtn");
+      const avPercent = document.getElementById("avPercent");
+      const avBar = document.getElementById("avBar");
+      const avDetails = document.getElementById("avDetails");
+
+      // AES DOM
+      const aesPlain = document.getElementById("aesPlain");
+      const aesPass = document.getElementById("aesPass");
+      const aesEncBtn = document.getElementById("aesEncBtn");
+      const aesDecBtn = document.getElementById("aesDecBtn");
+      const aesTamperBtn = document.getElementById("aesTamperBtn");
+      const aesCipher = document.getElementById("aesCipher");
+      const aesSaltHex = document.getElementById("aesSaltHex");
+      const aesIvHex = document.getElementById("aesIvHex");
+      const aesStatus = document.getElementById("aesStatus");
+
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3200);
+      }
+
+      function bytesToBase64(bytes) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      function base64ToBytes(b64) {
+        const clean = b64.replace(/\s+/g, "");
+        const bin = atob(clean);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function toHex(bytes) {
+        return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      function updateVisitedUI() {
+        secCounterEl.textContent = `${visited.size} / 3`;
+        secBarEl.style.width = `${Math.round((visited.size / 3) * 100)}%`;
+        ["b64", "sha", "aes"].forEach((k) => {
+          if (visited.has(k)) {
+            badges[k].textContent = "[OK] відкрито";
+            badges[k].style.color = "var(--accent)";
+          }
+        });
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.dataset.tab;
+          tabs.forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          Object.keys(panels).forEach((k) => panels[k].classList.toggle("hidden", k !== target));
+          visited.add(target);
+          updateVisitedUI();
+        });
+      });
+
+      // --- 1. Base64 ---
+      function syncBase64FromPlain() {
+        b64Err.classList.add("hidden");
+        const bytes = new TextEncoder().encode(b64Plain.value);
+        const out = bytesToBase64(bytes);
+        b64Encoded.value = out;
+        b64RawBytes.textContent = `${bytes.length} байт`;
+        b64OutBytes.textContent = `${out.length} символів`;
+      }
+
+      function syncPlainFromBase64() {
+        try {
+          const bytes = base64ToBytes(b64Encoded.value);
+          b64Plain.value = new TextDecoder().decode(bytes);
+          b64RawBytes.textContent = `${bytes.length} байт`;
+          b64OutBytes.textContent = `${b64Encoded.value.trim().length} символів`;
+          b64Err.classList.add("hidden");
+        } catch (err) {
+          b64Err.textContent = "Некоректний рядок Base64 (перевір символи A-Z, a-z, 0-9, +, /, =).";
+          b64Err.classList.remove("hidden");
+        }
+      }
+
+      b64Plain.addEventListener("input", syncBase64FromPlain);
+      b64Encoded.addEventListener("input", syncPlainFromBase64);
+
+      // --- 2. SHA-256 Avalanche ---
+      function popcountByte(n) {
+        let c = 0;
+        let x = n;
+        while (x) { x &= x - 1; c++; }
+        return c;
+      }
+
+      function renderDiffHex(container, hexSelf, hexOther) {
+        container.innerHTML = "";
+        for (let i = 0; i < hexSelf.length; i++) {
+          const span = document.createElement("span");
+          span.textContent = hexSelf[i];
+          span.className = hexSelf[i] === hexOther[i] ? "hex-same" : "hex-diff";
+          container.appendChild(span);
+        }
+      }
+
+      async function updateSha() {
+        const enc = new TextEncoder();
+        const bufA = await window.crypto.subtle.digest("SHA-256", enc.encode(shaInputA.value));
+        const bufB = await window.crypto.subtle.digest("SHA-256", enc.encode(shaInputB.value));
+        const arrA = new Uint8Array(bufA);
+        const arrB = new Uint8Array(bufB);
+        const hexA = toHex(arrA);
+        const hexB = toHex(arrB);
+
+        renderDiffHex(shaOutA, hexA, hexB);
+        renderDiffHex(shaOutB, hexB, hexA);
+
+        let diffBits = 0;
+        for (let i = 0; i < arrA.length; i++) {
+          diffBits += popcountByte(arrA[i] ^ arrB[i]);
+        }
+
+        const pct = ((diffBits / 256) * 100).toFixed(1);
+        avPercent.textContent = `${pct}%`;
+        avBar.style.width = `${Math.round((diffBits / 256) * 100)}%`;
+
+        if (diffBits === 0) {
+          avPercent.style.color = "var(--info)";
+          avDetails.textContent = "0 / 256 біт - вхідні тексти ідентичні, тому хеші збігаються на 100% (детермінованість).";
+        } else {
+          avPercent.style.color = "var(--accent)";
+          avDetails.textContent = `${diffBits} / 256 біт змінено. Ідеальний лавинний ефект - близько 50% (~128 біт), що унеможливлює вгадування вхідного тексту за хешем.`;
+        }
+      }
+
+      shaInputA.addEventListener("input", updateSha);
+      shaInputB.addEventListener("input", updateSha);
+      shaFlipBtn.addEventListener("click", () => {
+        const base = shaInputA.value || "BritvaSec Lab 2026";
+        shaInputA.value = base;
+        shaInputB.value = base.endsWith(".") ? base.slice(0, -1) : base + ".";
+        updateSha();
+      });
+      shaEqualBtn.addEventListener("click", () => {
+        shaInputB.value = shaInputA.value;
+        updateSha();
+      });
+
+      // --- 3. AES-256-GCM ---
+      function setAesStatus(msg, isOk) {
+        aesStatus.textContent = msg;
+        aesStatus.className = "aes-status " + (isOk ? "st-ok" : "st-err");
+      }
+
+      async function deriveAesKey(passphrase, saltBytes) {
+        const baseKey = await window.crypto.subtle.importKey(
+          "raw",
+          new TextEncoder().encode(passphrase),
+          "PBKDF2",
+          false,
+          ["deriveKey"]
+        );
+        return window.crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
+          baseKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      }
+
+      async function runEncrypt() {
+        const pass = aesPass.value;
+        if (!pass) {
+          setAesStatus("Введи пароль для виведення ключа шифрування.", false);
+          return;
+        }
+        try {
+          const salt = window.crypto.getRandomValues(new Uint8Array(16));
+          const iv = window.crypto.getRandomValues(new Uint8Array(12));
+          const key = await deriveAesKey(pass, salt);
+          const ctBuf = await window.crypto.subtle.encrypt(
+            { name: "AES-GCM", iv },
+            key,
+            new TextEncoder().encode(aesPlain.value)
+          );
+          const ct = new Uint8Array(ctBuf);
+          const bundle = new Uint8Array(salt.length + iv.length + ct.length);
+          bundle.set(salt, 0);
+          bundle.set(iv, 16);
+          bundle.set(ct, 28);
+
+          aesCipher.value = bytesToBase64(bundle);
+          aesSaltHex.textContent = toHex(salt);
+          aesIvHex.textContent = toHex(iv);
+          setAesStatus("[OK] Зашифровано (AES-256-GCM). Спробуй натиснути ще раз - через новий випадковий IV та Salt шифротекст буде зовсім іншим.", true);
+        } catch (err) {
+          setAesStatus("Помилка шифрування: переконайся, що сайт відкрито по HTTPS.", false);
+        }
+      }
+
+      async function runDecrypt() {
+        const pass = aesPass.value;
+        const rawB64 = aesCipher.value.trim();
+        if (!pass || !rawB64) {
+          setAesStatus("Потрібні і пароль, і шифропакет Base64.", false);
+          return;
+        }
+        try {
+          const bundle = base64ToBytes(rawB64);
+          if (bundle.length < 44) throw new Error("Too short");
+          const salt = bundle.slice(0, 16);
+          const iv = bundle.slice(16, 28);
+          const ct = bundle.slice(28);
+
+          aesSaltHex.textContent = toHex(salt);
+          aesIvHex.textContent = toHex(iv);
+
+          const key = await deriveAesKey(pass, salt);
+          const plainBuf = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+          const text = new TextDecoder().decode(plainBuf);
+          aesPlain.value = text;
+          setAesStatus(`[OK] Успішно розшифровано і перевірено цілісність (Auth Tag зійшовся). Текст: «${text}»`, true);
+        } catch (err) {
+          setAesStatus("[X] Розшифрування провалено! Неправильний пароль АБО шифротекст було змінено по дорозі (GCM Auth Tag не зійшовся).", false);
+        }
+      }
+
+      aesEncBtn.addEventListener("click", runEncrypt);
+      aesDecBtn.addEventListener("click", runDecrypt);
+
+      aesTamperBtn.addEventListener("click", async () => {
+        if (!aesCipher.value.trim()) {
+          await runEncrypt();
+        }
+        try {
+          const bundle = base64ToBytes(aesCipher.value.trim());
+          if (bundle.length < 44) return;
+          // Інвертуємо 1 біт у тілі шифротексту
+          const pos = Math.min(bundle.length - 1, 30);
+          bundle[pos] = bundle[pos] ^ 0x01;
+          aesCipher.value = bytesToBase64(bundle);
+          await runDecrypt();
+        } catch (err) {
+          setAesStatus("Спочатку згенеруй коректний шифропакет.", false);
+        }
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (visited.size < 3) {
+          showToast(`Перевір усі 3 вкладки (зараз ${visited.size}/3), щоб зафіксувати вправу`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { labs: 3 });
+        }
+        showToast("[OK] Вправу #13 відмічено як пройдену у BritvaSec Lab");
+      });
+
+      syncBase64FromPlain();
+      updateSha();
+      updateVisitedUI();
+      runEncrypt();
+    })();
+  </script>
+</body>
+</html>
