@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Модуль #01: Чек-лист кібергігієни - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header {
+      margin-bottom: 24px;
+    }
+
+    .tool-header h1 {
+      font-size: 1.65rem;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .tool-header p {
+      color: var(--text-muted);
+      max-width: 720px;
+      font-size: 0.94rem;
+    }
+
+    .audit-layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .category-block {
+      margin-bottom: 18px;
+    }
+
+    .category-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .category-title {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .category-count {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .check-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 13px 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      user-select: none;
+    }
+
+    .check-item:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .check-item.checked {
+      border-color: rgba(0, 229, 160, 0.45);
+      background: rgba(0, 229, 160, 0.06);
+    }
+
+    .check-item input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      margin-top: 2px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .check-item input[type="checkbox"]:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .check-item input[type="checkbox"]:checked::after {
+      content: "✓";
+      color: #06130e;
+      font-weight: 900;
+      font-size: 0.85rem;
+      line-height: 1;
+    }
+
+    .check-content {
+      flex: 1;
+    }
+
+    .check-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .check-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .check-item.checked .check-title {
+      color: var(--accent);
+    }
+
+    .check-desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .sev-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .sev-critical {
+      color: var(--danger);
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.28);
+    }
+
+    .sev-high {
+      color: var(--warn);
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.28);
+    }
+
+    .sev-medium {
+      color: var(--info);
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.28);
+    }
+
+    /* Sticky Summary Panel */
+    .summary-sticky {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .score-display {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .score-num {
+      font-family: var(--font-mono);
+      font-size: 2.5rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .score-verdict {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-top: 10px;
+      margin-bottom: 6px;
+    }
+
+    .score-sub {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .gaps-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .gap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gap-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: 8px;
+      padding: 11px 12px;
+    }
+
+    .gap-card.gap-high {
+      border-left-color: var(--warn);
+    }
+
+    .gap-card.gap-medium {
+      border-left-color: var(--info);
+    }
+
+    .gap-card-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .gap-card-fix {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+    }
+
+    .all-good {
+      padding: 14px;
+      border-radius: 8px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 160, 0.35);
+      color: var(--accent);
+      font-size: 0.88rem;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .action-row .btn {
+      flex: 1;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .audit-layout {
+        grid-template-columns: 1fr;
+      }
+      .summary-sticky {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - дані нікуди не передаються
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l1">MODULE #01 - Рівень 1: База</span>
+      </div>
+      <h1>Чек-лист базової кібергігієни</h1>
+      <p>
+        Постав галочки навпроти звичок, які в тебе реально працюють сьогодні (а не "якось налаштую").
+        Кожен пункт має свою вагу ризику - відсутність 2FA на пошті б'є по рейтингу значно сильніше, ніж відсутність блокувальника реклами.
+      </p>
+    </header>
+
+    <div class="audit-layout">
+      <main id="checklistContainer"></main>
+
+      <aside class="summary-sticky">
+        <section class="panel">
+          <div class="score-display">
+            <div>
+              <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 4px;">Індекс живучості</div>
+              <div class="score-num" id="scoreNum">0%</div>
+            </div>
+            <div style="text-align: right; font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted);">
+              <div>Закрито: <strong id="checkedCount" style="color: var(--text);">0 / 14</strong></div>
+              <div>Бали ризику: <strong id="weightCount" style="color: var(--text);">0 / 110</strong></div>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div class="progress-fill" id="scoreFill"></div>
+          </div>
+
+          <div class="score-verdict" id="scoreVerdict"></div>
+          <p class="score-sub" id="scoreSub"></p>
+        </section>
+
+        <section class="panel">
+          <div class="gaps-title">
+            <span>Топ-3 дірки на сьогодні</span>
+            <span style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-muted);">за пріоритетом</span>
+          </div>
+          <div id="gapsContainer" class="gap-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="action-stack">
+            <button type="button" class="btn btn-primary" id="saveProgressBtn">
+              Зафіксувати аудит у хабі
+            </button>
+            <div class="action-row">
+              <button type="button" class="btn" id="copyPlanBtn">Скопіювати план дій</button>
+              <button type="button" class="btn btn-ghost" id="resetBtn">Скинути</button>
+            </div>
+            <div class="status-toast" id="statusToast" aria-live="polite"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "01-checklist";
+      const STATE_KEY = "britvasec_01_checklist_v1";
+
+      const CATEGORIES = [
+        {
+          id: "accounts",
+          title: "1. Акаунти та паролі",
+          items: [
+            {
+              id: "pwd_manager",
+              title: "Менеджер паролів і жодних повторів",
+              desc: "Для пошти, банків, держсервісів і соцмереж стоять різні довгі паролі (14+ символів), збережені в KeePassXC, Bitwarden або 1Password.",
+              weight: 12,
+              severity: "critical",
+              fix: "Постав Bitwarden або KeePassXC і почни замінювати однакові паролі, починаючи з основної пошти та банкінгу."
+            },
+            {
+              id: "mfa_app",
+              title: "2FA через додаток (TOTP) або Passkey",
+              desc: "На головній пошті, месенджерах і робочих сервісах увімкнена двофакторка через Authenticator або апаратний ключ, а не лише SMS.",
+              weight: 12,
+              severity: "critical",
+              fix: "Увімкни 2FA через додаток (Google/Ente Authenticator або 2FAS) на Google/Apple ID та всіх ключових акаунтах."
+            },
+            {
+              id: "tg_cloud_pwd",
+              title: "Хмарний пароль (2FA) у Telegram / PIN у Signal",
+              desc: "Окрім SMS-коду входу, у месенджері стоїть окремий пароль двоетапної перевірки, без якого акаунт не перехопити.",
+              weight: 10,
+              severity: "critical",
+              fix: "Telegram -> Налаштування -> Приватність і безпека -> Двоетапна перевірка. Задай сильний пароль і пошту відновлення."
+            },
+            {
+              id: "recovery_codes",
+              title: "Резервні коди відновлення збережені офлайн",
+              desc: "Якщо телефон розіб'ється або загубиться, ти не втратиш доступ до Google/Apple ID та менеджера паролів назавжди.",
+              weight: 6,
+              severity: "medium",
+              fix: "Згенеруй резервні коди для головної пошти й менеджера паролів, роздрукуй або запиши в захищеному місці вдома."
+            }
+          ]
+        },
+        {
+          id: "devices",
+          title: "2. Пристрої та софт",
+          items: [
+            {
+              id: "os_updates",
+              title: "Актуальні оновлення ОС і браузера",
+              desc: "Windows/macOS/Android/iOS і браузер не відкладають оновлення безпеки місяцями.",
+              weight: 10,
+              severity: "critical",
+              fix: "Перевір наявність оновлень ОС і браузера просто зараз та увімкни автоматичне встановлення патчів безпеки."
+            },
+            {
+              id: "no_cracks",
+              title: "Жодних кряків, активаторів і піратського ПЗ",
+              desc: "На основному ПК не запускаються зламані ігри/програми з торентів, які є головним каналом доставки інфостілерів.",
+              weight: 10,
+              severity: "critical",
+              fix: "Прибери піратський софт із машини, на якій залогінені твої пошти й банки, і заміни на ліцензійні або open-source аналоги."
+            },
+            {
+              id: "disk_encryption",
+              title: "Шифрування диска та блокування екрана",
+              desc: "Увімкнено BitLocker / FileVault / LUKS на ноутбуці та біометрія + PIN (6+ цифр) на смартфоні.",
+              weight: 8,
+              severity: "high",
+              fix: "Увімкни BitLocker (Windows) або FileVault (macOS) і постав автоблокування екрана через 2-5 хвилин."
+            },
+            {
+              id: "adblocker",
+              title: "Блокувальник реклами у браузері",
+              desc: "Встановлено uBlock Origin (або аналог), щоб різати фейкові рекламні сайти у видачі пошуку (malvertising).",
+              weight: 5,
+              severity: "medium",
+              fix: "Постав розширення uBlock Origin (або uBlock Origin Lite) - це прибирає більшість фішингових банерів у пошуковиках."
+            }
+          ]
+        },
+        {
+          id: "network",
+          title: "3. Мережа та комунікації",
+          items: [
+            {
+              id: "router_hardening",
+              title: "Змінений стандартний пароль роутера",
+              desc: "Доступ до адмінки домашнього Wi-Fi роутера не admin/admin, а сама мережа працює на WPA2 або WPA3.",
+              weight: 6,
+              severity: "medium",
+              fix: "Зайди в адмінку роутера (зазвичай 192.168.0.1 або 192.168.1.1), зміни дефолтний пароль і перевір оновлення прошивки."
+            },
+            {
+              id: "no_autodownload",
+              title: "Вимкнене автозавантаження файлів у месенджерах",
+              desc: "Telegram/WhatsApp не завантажують автоматично архіви, документи та медіа з незнайомих чатів.",
+              weight: 5,
+              severity: "medium",
+              fix: "У налаштуваннях месенджерів (Дані та сховище) вимкни автозавантаження файлів, особливо на ПК."
+            },
+            {
+              id: "session_audit",
+              title: "Ревізія активних сесій хоча б раз на квартал",
+              desc: "Ти періодично перевіряєш список підключених пристроїв у Google, Telegram та робочих акаунтах і викидаєш зайві.",
+              weight: 6,
+              severity: "medium",
+              fix: "Перевір розділ Пристрої / Активні сесії в Telegram та Google Account і заверши всі незнайомі або старі входи."
+            }
+          ]
+        },
+        {
+          id: "data",
+          title: "4. Дані та стійкість",
+          items: [
+            {
+              id: "backups",
+              title: "Бекапи критичних даних окремо від основного ПК",
+              desc: "Важливі документи, фото й ключі дублюються в зашифровану хмару або на зовнішній диск, який не підключений 24/7.",
+              weight: 10,
+              severity: "critical",
+              fix: "Зроби резервну копію критичних папок на зовнішній SSD або у хмару з 2FA, щоб шифрувальник чи крадіжка ноута не стали катастрофою."
+            },
+            {
+              id: "breach_check",
+              title: "Пошти перевірені на зливи баз",
+              desc: "Ти перевіряв свої email-адреси через Have I Been Pwned і змінював паролі скрізь, де були старі витоки.",
+              weight: 5,
+              severity: "medium",
+              fix: "Прожени основні адреси через haveibeenpwned.com і підпишись на сповіщення про нові зливи."
+            },
+            {
+              id: "no_oversharing",
+              title: "Контроль відкритої інформації (анти-OSINT)",
+              desc: "У відкритих соцмережах немає фото документів, квитків, робочих бейджів, геолокацій дому чи підказок до секретних питань.",
+              weight: 5,
+              severity: "medium",
+              fix: "Подивись на свої профілі очима незнайомця: приховай номер телефону, дату народження й прибери фото, що світять геолокацію."
+            }
+          ]
+        }
+      ];
+
+      const ALL_ITEMS = CATEGORIES.flatMap((c) => c.items);
+      const TOTAL_WEIGHT = ALL_ITEMS.reduce((sum, item) => sum + item.weight, 0);
+
+      const SEV_LABEL = {
+        critical: "Критично",
+        high: "Важливо",
+        medium: "База"
+      };
+
+      const containerEl = document.getElementById("checklistContainer");
+      const scoreNumEl = document.getElementById("scoreNum");
+      const scoreFillEl = document.getElementById("scoreFill");
+      const checkedCountEl = document.getElementById("checkedCount");
+      const weightCountEl = document.getElementById("weightCount");
+      const scoreVerdictEl = document.getElementById("scoreVerdict");
+      const scoreSubEl = document.getElementById("scoreSub");
+      const gapsContainerEl = document.getElementById("gapsContainer");
+      const saveProgressBtn = document.getElementById("saveProgressBtn");
+      const copyPlanBtn = document.getElementById("copyPlanBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STATE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return new Set(Array.isArray(parsed) ? parsed : []);
+        } catch (err) {
+          return new Set();
+        }
+      }
+
+      function saveState(set) {
+        try {
+          window.localStorage.setItem(STATE_KEY, JSON.stringify(Array.from(set)));
+        } catch (err) {
+          console.warn("Не вдалося зберегти стан чек-листа:", err);
+        }
+      }
+
+      let checkedSet = loadState();
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          statusToastEl.textContent = "";
+        }, 3500);
+      }
+
+      function getVerdict(percent) {
+        if (percent < 35) {
+          return {
+            color: "var(--danger)",
+            title: "Зона високого ризику",
+            sub: "Зараз твої акаунти тримаються переважно на удачі. Закрий хоча б 3 верхні критичні дірки - це зніме 80% типових атак."
+          };
+        }
+        if (percent < 65) {
+          return {
+            color: "var(--warn)",
+            title: "Базовий мінімум із дірками",
+            sub: "Масовий примітивний фішинг можеш відбити, але витік старого пароля або інфостілер усе ще становлять серйозну загрозу."
+          };
+        }
+        if (percent < 90) {
+          return {
+            color: "var(--info)",
+            title: "Гідний рівень захисту",
+            sub: "Для більшості зловмисників ти вже занадто дорога ціль. Дотисни залишок пунктів, щоб закрити сліпі зони."
+          };
+        }
+        return {
+          color: "var(--accent)",
+          title: "Міцний горішок",
+          sub: "Фундамент кібергігієни вибудуваний грамотно. Головний ризик тепер - не техніка, а втома й поспіх (соціальна інженерія)."
+        };
+      }
+
+      function renderChecklist() {
+        containerEl.innerHTML = "";
+
+        CATEGORIES.forEach((cat) => {
+          const section = document.createElement("section");
+          section.className = "panel category-block";
+
+          const doneInCat = cat.items.filter((i) => checkedSet.has(i.id)).length;
+
+          const head = document.createElement("div");
+          head.className = "category-head";
+
+          const h2 = document.createElement("h2");
+          h2.className = "category-title";
+          h2.textContent = cat.title;
+
+          const countSpan = document.createElement("span");
+          countSpan.className = "category-count";
+          countSpan.dataset.catCount = cat.id;
+          countSpan.textContent = `${doneInCat} / ${cat.items.length}`;
+
+          head.appendChild(h2);
+          head.appendChild(countSpan);
+          section.appendChild(head);
+
+          const list = document.createElement("div");
+          list.className = "check-list";
+
+          cat.items.forEach((item) => {
+            const isChecked = checkedSet.has(item.id);
+            const label = document.createElement("label");
+            label.className = "check-item" + (isChecked ? " checked" : "");
+
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = isChecked;
+            input.dataset.itemId = item.id;
+
+            const content = document.createElement("div");
+            content.className = "check-content";
+
+            const top = document.createElement("div");
+            top.className = "check-top";
+
+            const title = document.createElement("span");
+            title.className = "check-title";
+            title.textContent = item.title;
+
+            const badge = document.createElement("span");
+            badge.className = `sev-badge sev-${item.severity}`;
+            badge.textContent = `${SEV_LABEL[item.severity]} (+${item.weight})`;
+
+            top.appendChild(title);
+            top.appendChild(badge);
+
+            const desc = document.createElement("p");
+            desc.className = "check-desc";
+            desc.textContent = item.desc;
+
+            content.appendChild(top);
+            content.appendChild(desc);
+
+            label.appendChild(input);
+            label.appendChild(content);
+            list.appendChild(label);
+          });
+
+          section.appendChild(list);
+          containerEl.appendChild(section);
+        });
+      }
+
+      function computeStats() {
+        let earned = 0;
+        ALL_ITEMS.forEach((item) => {
+          if (checkedSet.has(item.id)) earned += item.weight;
+        });
+        const percent = Math.round((earned / TOTAL_WEIGHT) * 100);
+        const unchecked = ALL_ITEMS
+          .filter((item) => !checkedSet.has(item.id))
+          .sort((a, b) => b.weight - a.weight);
+
+        return { earned, percent, unchecked };
+      }
+
+      function updateSummary() {
+        const { earned, percent, unchecked } = computeStats();
+        const verdict = getVerdict(percent);
+
+        scoreNumEl.textContent = `${percent}%`;
+        scoreNumEl.style.color = verdict.color;
+        scoreFillEl.style.width = `${percent}%`;
+        checkedCountEl.textContent = `${checkedSet.size} / ${ALL_ITEMS.length}`;
+        weightCountEl.textContent = `${earned} / ${TOTAL_WEIGHT}`;
+
+        scoreVerdictEl.textContent = verdict.title;
+        scoreVerdictEl.style.color = verdict.color;
+        scoreSubEl.textContent = verdict.sub;
+
+        // Оновлюємо лічильники категорій
+        CATEGORIES.forEach((cat) => {
+          const doneInCat = cat.items.filter((i) => checkedSet.has(i.id)).length;
+          const el = containerEl.querySelector(`[data-cat-count="${cat.id}"]`);
+          if (el) el.textContent = `${doneInCat} / ${cat.items.length}`;
+        });
+
+        // Топ-3 дірки
+        gapsContainerEl.innerHTML = "";
+        if (unchecked.length === 0) {
+          const ok = document.createElement("div");
+          ok.className = "all-good";
+          ok.textContent = "Усі 14 базових пунктів закрито. Натисни кнопку нижче, щоб зафіксувати 100% у хабі.";
+          gapsContainerEl.appendChild(ok);
+          return;
+        }
+
+        unchecked.slice(0, 3).forEach((item, idx) => {
+          const card = document.createElement("div");
+          card.className = `gap-card gap-${item.severity}`;
+
+          const title = document.createElement("div");
+          title.className = "gap-card-title";
+          title.textContent = `${idx + 1}. ${item.title}`;
+
+          const fix = document.createElement("div");
+          fix.className = "gap-card-fix";
+          fix.textContent = item.fix;
+
+          card.appendChild(title);
+          card.appendChild(fix);
+          gapsContainerEl.appendChild(card);
+        });
+      }
+
+      containerEl.addEventListener("change", (e) => {
+        const input = e.target;
+        if (!input || input.type !== "checkbox") return;
+        const id = input.dataset.itemId;
+        if (!id) return;
+
+        const label = input.closest(".check-item");
+        if (input.checked) {
+          checkedSet.add(id);
+          if (label) label.classList.add("checked");
+        } else {
+          checkedSet.delete(id);
+          if (label) label.classList.remove("checked");
+        }
+
+        saveState(checkedSet);
+        updateSummary();
+      });
+
+      saveProgressBtn.addEventListener("click", () => {
+        const { percent } = computeStats();
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, {
+            score: percent,
+            checked: checkedSet.size,
+            total: ALL_ITEMS.length
+          });
+        }
+        showToast(`[OK] Результат ${percent}% збережено в BritvaSec Lab`);
+      });
+
+      copyPlanBtn.addEventListener("click", async () => {
+        const { percent, unchecked } = computeStats();
+        const lines = [
+          `BritvaSec Lab - Аудит кібергігієни: ${percent}% (${checkedSet.size}/${ALL_ITEMS.length})`
+        ];
+
+        if (unchecked.length === 0) {
+          lines.push("Усі базові пункти закрито.");
+        } else {
+          lines.push("");
+          lines.push("Що закрити в першу чергу:");
+          unchecked.slice(0, 5).forEach((item, i) => {
+            lines.push(`${i + 1}. [${SEV_LABEL[item.severity]}] ${item.title} - ${item.fix}`);
+          });
+        }
+
+        const reportText = lines.join("\n");
+        try {
+          await navigator.clipboard.writeText(reportText);
+          showToast("[OK] План дій скопійовано в буфер обміну");
+        } catch (err) {
+          showToast("Браузер заблокував буфер - дозволь копіювання або виділи вручну");
+        }
+      });
+
+      resetBtn.addEventListener("click", () => {
+        if (!confirm("Скинути всі відмітки в чек-листі?")) return;
+        checkedSet = new Set();
+        saveState(checkedSet);
+        renderChecklist();
+        updateSummary();
+        showToast("Відмітки скинуто");
+      });
+
+      renderChecklist();
+      updateSummary();
+    })();
+  </script>
+</body>
+</html>

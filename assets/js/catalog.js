@@ -9,7 +9,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 1: База",
     tags: ["аудит", "звички"],
     file: "tools/01-checklist.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "02-passwords",
@@ -20,7 +20,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 1: База",
     tags: ["паролі", "ентропія"],
     file: "tools/02-passwords.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "03-url-inspector",
@@ -31,7 +31,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 1: База",
     tags: ["URL", "фішинг"],
     file: "tools/03-url-inspector.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "04-crack-time",
@@ -42,7 +42,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 1: База",
     tags: ["brute-force", "паролі"],
     file: "tools/04-crack-time.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "05-vishing",
@@ -53,7 +53,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 1: База",
     tags: ["соцінженерія", "дзвінки"],
     file: "tools/05-vishing.html",
-    status: "soon"
+    status: "ready"
   },
 
   // Рівень 2: Браузерні API
