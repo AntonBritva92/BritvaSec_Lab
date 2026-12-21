@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #09: Цифровий відбиток браузера - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 24px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .fp-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .hash-card {
+      padding: 18px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      margin-bottom: 18px;
+    }
+
+    .hash-label {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .hash-value {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent);
+      word-break: break-all;
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+
+    .fp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .fp-table tr { border-bottom: 1px solid var(--border); }
+    .fp-table tr:last-child { border-bottom: none; }
+    .fp-table th {
+      text-align: left;
+      padding: 10px 10px 10px 0;
+      color: var(--text-muted);
+      font-weight: 500;
+      width: 38%;
+      vertical-align: top;
+    }
+    .fp-table td {
+      padding: 10px 0;
+      font-family: var(--font-mono);
+      word-break: break-word;
+      color: var(--text);
+    }
+
+    .entropy-tag {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      vertical-align: middle;
+    }
+    .et-high { color: var(--danger); background: rgba(251, 113, 133, 0.14); border: 1px solid rgba(251, 113, 133, 0.3); }
+    .et-med { color: var(--warn); background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.3); }
+    .et-low { color: var(--info); background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.3); }
+
+    .canvas-demo {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .canvas-demo canvas {
+      max-width: 100%;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+
+    .tip-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+    .tip-list li { padding-left: 14px; position: relative; line-height: 1.45; }
+    .tip-list li::before { content: "-"; position: absolute; left: 0; color: var(--accent); font-family: var(--font-mono); }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .fp-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - відбиток нікуди не відправляється
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l2">ВПРАВА #09 - Рівень 2: Браузер</span>
+      </div>
+      <h1>Цифровий відбиток браузера (Browser Fingerprint)</h1>
+      <p>
+        Навіть якщо ти видалив усі cookies і відкрив режим «Інкогніто», сайти все одно бачать десятки технічних параметрів твого пристрою. Разом вони складаються у майже унікальний цифровий відбиток.
+      </p>
+    </header>
+
+    <div class="fp-layout">
+      <main class="panel">
+        <div class="hash-card">
+          <div class="hash-label">Твій локальний SHA-256 відбиток (згенеровано з параметрів нижче):</div>
+          <div class="hash-value" id="fpHash">Обчислення...</div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" id="copyHashBtn">Скопіювати хеш</button>
+            <button type="button" class="btn" id="recalcBtn">Оновити замір</button>
+          </div>
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 10px;">
+            Експеримент: відкрий цю саму сторінку в режимі <strong>Інкогніто</strong> - швидше за все, хеш буде тим самим або майже ідентичним.
+          </p>
+        </div>
+
+        <h2 style="font-size: 0.98rem; margin-bottom: 6px;">Дані, які браузер віддає будь-якому сайту</h2>
+        <table class="fp-table">
+          <tbody id="fpBody"></tbody>
+        </table>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Як працює Canvas Fingerprinting</h2>
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; line-height: 1.45;">
+            Сайт невидимо малює текст і фігури на HTML5 Canvas. Через різницю у шрифтах, драйверах і відеокартах картинка на різних ПК відрізняється на рівні окремих пікселів, і з неї знімають хеш.
+          </p>
+          <div class="canvas-demo">
+            <canvas id="fpCanvas" width="320" height="70"></canvas>
+            <div style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted);">
+              Canvas хеш: <strong id="canvasHash" style="color: var(--warn);">-</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.95rem;">Як реально зменшити впізнаваність?</h2>
+          <ul class="tip-list">
+            <li>Режим <strong>Інкогніто</strong> не ховає відбиток - він лише не зберігає історію й cookies після закриття вкладки.</li>
+            <li>Найкраще захищають браузери з уніфікованим відбитком (<strong>Tor Browser</strong>, <strong>Mullvad Browser</strong> або жорсткі налаштування <strong>Brave / LibreWolf</strong>).</li>
+            <li>Не став десяток рідкісних розширень - вони самі часто роблять твій браузер ще унікальнішим.</li>
+          </ul>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "09-fingerprint";
+
+      const fpHashEl = document.getElementById("fpHash");
+      const fpBodyEl = document.getElementById("fpBody");
+      const fpCanvas = document.getElementById("fpCanvas");
+      const canvasHashEl = document.getElementById("canvasHash");
+      const copyHashBtn = document.getElementById("copyHashBtn");
+      const recalcBtn = document.getElementById("recalcBtn");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      let currentHash = "";
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3000);
+      }
+
+      async function sha256(str) {
+        const data = new TextEncoder().encode(str);
+        const buf = await window.crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function getWebGLInfo() {
+        try {
+          const c = document.createElement("canvas");
+          const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+          if (!gl) return "Недоступно";
+          const ext = gl.getExtension("WEBGL_debug_renderer_info");
+          if (!ext) return gl.getParameter(gl.RENDERER) || "Обмежено браузером";
+          return gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "Приховано";
+        } catch (err) {
+          return "Заблоковано";
+        }
+      }
+
+      function drawCanvasProbe() {
+        const ctx = fpCanvas.getContext("2d");
+        ctx.clearRect(0, 0, fpCanvas.width, fpCanvas.height);
+        ctx.fillStyle = "#0e1522";
+        ctx.fillRect(0, 0, fpCanvas.width, fpCanvas.height);
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(18, 16, 120, 34);
+        ctx.font = "16px 'Arial', sans-serif";
+        ctx.fillStyle = "#00e5a0";
+        ctx.fillText("BritvaSec Lab FP-2026!", 14, 40);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.8)";
+        ctx.beginPath();
+        ctx.arc(270, 35, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        return fpCanvas.toDataURL();
+      }
+
+      function addRow(label, value, level) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = label;
+
+        if (level) {
+          const tag = document.createElement("span");
+          tag.className = `entropy-tag et-${level.cls}`;
+          tag.textContent = level.text;
+          th.appendChild(tag);
+        }
+
+        const td = document.createElement("td");
+        td.textContent = String(value);
+        tr.appendChild(th);
+        tr.appendChild(td);
+        fpBodyEl.appendChild(tr);
+      }
+
+      async function collectFingerprint() {
+        const canvasData = drawCanvasProbe();
+        const cHash = (await sha256(canvasData)).slice(0, 16);
+        canvasHashEl.textContent = cHash;
+
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Невідомо";
+        const langs = (navigator.languages || [navigator.language]).join(", ");
+        const screenStr = `${window.screen.width}x${window.screen.height} (${window.screen.colorDepth}-bit, DPR ${window.devicePixelRatio || 1})`;
+        const gpu = getWebGLInfo();
+        const cores = navigator.hardwareConcurrency || "Невідомо";
+        const mem = navigator.deviceMemory ? `~${navigator.deviceMemory} ГБ` : "Приховано";
+        const touch = navigator.maxTouchPoints || 0;
+        const ua = navigator.userAgent;
+
+        const rawBundle = [ua, tz, langs, screenStr, gpu, cores, mem, touch, cHash].join("||");
+        currentHash = await sha256(rawBundle);
+        fpHashEl.textContent = currentHash;
+
+        fpBodyEl.innerHTML = "";
+        addRow("Canvas-відбиток", cHash, { cls: "high", text: "висока" });
+        addRow("Відеокарта (WebGL)", gpu, { cls: "high", text: "висока" });
+        addRow("User-Agent", ua, { cls: "med", text: "середня" });
+        addRow("Екран і масштаб", screenStr, { cls: "med", text: "середня" });
+        addRow("Часовий пояс", tz, { cls: "med", text: "середня" });
+        addRow("Мови браузера", langs, { cls: "med", text: "середня" });
+        addRow("Логічні ядра CPU", cores, { cls: "low", text: "низька" });
+        addRow("Оперативна пам'ять", mem, { cls: "low", text: "низька" });
+        addRow("Точки дотику (Touch)", touch, { cls: "low", text: "низька" });
+        addRow("Cookies увімкнено", navigator.cookieEnabled ? "Так" : "Ні", { cls: "low", text: "низька" });
+      }
+
+      copyHashBtn.addEventListener("click", async () => {
+        if (!currentHash) return;
+        try {
+          await navigator.clipboard.writeText(currentHash);
+          showToast("[OK] SHA-256 відбиток скопійовано");
+        } catch (err) {
+          showToast("Не вдалося скопіювати автоматично");
+        }
+      });
+
+      recalcBtn.addEventListener("click", () => {
+        collectFingerprint();
+        showToast("[OK] Параметри перечитано");
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { hashPrefix: currentHash.slice(0, 12) });
+        }
+        showToast("[OK] Вправу #09 відмічено як пройдену у BritvaSec Lab");
+      });
+
+      collectFingerprint();
+    })();
+  </script>
+</body>
+</html>
