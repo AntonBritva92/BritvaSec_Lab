@@ -99,7 +99,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 2: Браузер",
     tags: ["анонімність", "WebGL"],
     file: "tools/09-fingerprint.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "10-quishing",
