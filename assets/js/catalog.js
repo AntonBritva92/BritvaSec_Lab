@@ -110,7 +110,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 2: Браузер",
     tags: ["QR", "редіректи"],
     file: "tools/10-quishing.html",
-    status: "soon"
+    status: "ready"
   },
 
   // Рівень 3: Механіки

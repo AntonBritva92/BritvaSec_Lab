@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #10: Тренажер QR-фішингу (Quishing) - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .case-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .case-pill {
+      padding: 9px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .case-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .case-pill.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); font-weight: 700; }
+    .case-pill.ok { border-color: rgba(0, 229, 160, 0.5); color: var(--accent); }
+    .case-pill.fail { border-color: rgba(251, 113, 133, 0.55); color: var(--danger); }
+
+    .quish-layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .scene-card {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .scene-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 16px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .scene-body {
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 196px 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .qr-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qr-canvas {
+      border-radius: 10px;
+      background: #141c2b;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .qr-caption {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .scene-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+    .scene-desc { font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; margin-bottom: 14px; }
+
+    .scan-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .scanner-box {
+      padding: 14px 16px;
+      background: #070b12;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .raw-payload {
+      padding: 9px 11px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--info);
+      word-break: break-all;
+      margin-top: 6px;
+    }
+
+    .hop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .hop-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+    }
+
+    .hop-item.hop-warn { border-left-color: var(--warn); }
+    .hop-item.hop-danger { border-left-color: var(--danger); }
+    .hop-item.hop-ok { border-left-color: var(--accent); }
+
+    .hop-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .hop-code {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .hop-url { color: var(--text); word-break: break-all; margin-bottom: 4px; font-size: 0.8rem; }
+    .hop-note { font-family: var(--font-sans); font-size: 0.78rem; color: var(--text-muted); }
+
+    .decision-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-quish {
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      background: rgba(251, 113, 133, 0.14);
+      color: var(--danger);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-quish:hover { background: rgba(251, 113, 133, 0.24); }
+
+    .btn-legit {
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(0, 229, 160, 0.45);
+      background: rgba(0, 229, 160, 0.12);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-legit:hover { background: rgba(0, 229, 160, 0.22); }
+    .btn-quish:disabled, .btn-legit:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .verdict-card {
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      margin-bottom: 14px;
+    }
+    .verdict-card.v-ok { border-color: rgba(0, 229, 160, 0.5); }
+    .verdict-card.v-fail { border-color: rgba(251, 113, 133, 0.55); }
+    .verdict-title { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+    .verdict-sub { font-size: 0.84rem; color: var(--text-muted); line-height: 1.45; }
+
+    .clue-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+    .clue-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .clue-item.clue-green { border-left-color: var(--accent); }
+    .clue-item strong { color: var(--text); display: block; margin-bottom: 2px; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .case-strip { grid-template-columns: repeat(3, 1fr); }
+      .quish-layout { grid-template-columns: 1fr; }
+      .scene-body { grid-template-columns: 1fr; justify-items: center; }
+      .decision-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Безпечне трасування - жодних реальних HTTP-переходів
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l2">ВПРАВА #10 - Рівень 2: Браузер</span>
+      </div>
+      <h1>Тренажер QR-фішингу (Quishing)</h1>
+      <p>
+        QR-код зручний для шахраїв тим, що людина не бачить адресу до сканування, а скорочувачі ховають фінальний домен за ланцюжком редіректів. Проскануй кожен кейс у пісочниці, простеж усі перенаправлення і відрізни атаку від легітимних кодів.
+      </p>
+    </header>
+
+    <div class="case-strip" id="caseStrip"></div>
+
+    <div class="quish-layout">
+      <main>
+        <div class="scene-card">
+          <div class="scene-topbar">
+            <span id="scenePlace">Локація</span>
+            <span id="sceneType" class="badge badge-l2">-</span>
+          </div>
+
+          <div class="scene-body">
+            <div class="qr-stage">
+              <canvas id="qrCanvas" class="qr-canvas" width="184" height="184"></canvas>
+              <div class="qr-caption" id="qrCaption">-</div>
+            </div>
+
+            <div>
+              <h2 class="scene-title" id="sceneTitle">-</h2>
+              <p class="scene-desc" id="sceneDesc"></p>
+              <div class="scan-controls">
+                <button type="button" class="btn btn-primary" id="scanBtn">1. Просканувати QR</button>
+                <button type="button" class="btn" id="traceBtn" disabled>2. Трасувати редіректи</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="scanner-box" id="scannerBox">
+            <div style="color: var(--text-muted);" id="scannerPlaceholder">
+              Натисни «Просканувати QR», щоб декодувати сирий вміст коду без відкриття у браузері.
+            </div>
+
+            <div id="payloadWrap" class="hidden">
+              <div style="color: var(--text-muted); font-size: 0.74rem;">Сирий вміст QR-коду (Raw Payload):</div>
+              <div class="raw-payload" id="rawPayload"></div>
+            </div>
+
+            <div id="hopList" class="hop-list hidden"></div>
+          </div>
+        </div>
+
+        <div class="decision-row">
+          <button type="button" class="btn-quish" id="btnQuish">Це Quishing (Небезпечно)</button>
+          <button type="button" class="btn-legit" id="btnLegit">Легітимний QR (Безпечно)</button>
+        </div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <h2 style="font-size: 0.96rem; margin-bottom: 8px;">Розбір кейсу</h2>
+          <p id="waitingHint" style="font-size: 0.84rem; color: var(--text-muted);">
+            Спочатку проскануй QR і простеж ланцюжок редіректів зліва, а потім винеси вердикт.
+          </p>
+
+          <div id="verdictWrap" class="hidden">
+            <div class="verdict-card" id="verdictCard">
+              <div class="verdict-title" id="verdictTitle"></div>
+              <div class="verdict-sub" id="verdictSub"></div>
+            </div>
+
+            <div style="font-size: 0.85rem; font-weight: 600;">На що дивитися:</div>
+            <div class="clue-list" id="clueList"></div>
+
+            <button type="button" class="btn btn-primary hidden" id="nextCaseBtn" style="width: 100%; margin-top: 14px;">
+              Наступний кейс ->
+            </button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.94rem; margin-bottom: 6px;">3 правила проти Quishing</h2>
+          <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            1. У публічних місцях (паркомати, оголошення) перевіряй, чи не приклеєна поверх стікер-наліпка.<br>
+            2. Вимкни автоматичне відкриття посилань у сканері - завжди читай домен у прев'ю.<br>
+            3. Оплату паркування чи комуналки роби через офіційний додаток («Київ Цифровий», банкінг), а не через випадковий сайт із QR.
+          </p>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 8px;">
+            <span style="color: var(--text-muted);">Точність перевірки:</span>
+            <strong id="scoreText" style="font-family: var(--font-mono); color: var(--accent);">0 / 6</strong>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="scoreFill"></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "10-quishing";
+
+      const CASES = [
+        {
+          id: "q1",
+          short: "#1 Паркомат",
+          place: "Вуличний паркомат (центр міста)",
+          type: "Фізична наліпка",
+          title: "«Швидка оплата паркування без черги»",
+          desc: "На корпусі паркомата біля таблички тарифів розміщено QR-код для швидкої оплати карткою. Придивись уважно до самого квадрата коду: краї виглядають трохи криво, ніби зверху наклеїли свіжий стікер.",
+          qrCaption: "Огляд: помітний край наліпки поверх таблички",
+          tampered: true,
+          rawPayload: "https://qrco.de/kyiv-park-fast",
+          hops: [
+            { code: "302 Found", risk: "warn", url: "https://qrco.de/kyiv-park-fast", note: "Платний сервіс динамічних QR-кодів ховає справжній кінцевий домен." },
+            { code: "302 Found", risk: "warn", url: "https://t-geo.click/r?id=8841&ua=mobile", note: "Проміжний фільтр перевіряє, чи заходиш ти саме зі смартфона з українського IP." },
+            { code: "200 OK", risk: "danger", url: "https://kyivdigital-pay.xyz/card-checkout", note: "Фінальна сторінка: чужий домен .xyz із формою вводу номера картки, CVV та коду з SMS." }
+          ],
+          isQuishing: true,
+          clues: [
+            { green: false, title: "Фізична підміна (наліпка поверх таблички)", desc: "Класична вулична схема в Європі та Україні: шахраї клеять свій стікер поверх заводського QR на паркоматі." },
+            { green: false, title: "Ланцюжок редіректів на фейковий домен .xyz", desc: "Офіційне паркування оплачується всередині додатка, а не на сторонній вебформі kyivdigital-pay.xyz." }
+          ]
+        },
+        {
+          id: "q2",
+          short: "#2 Квитанція",
+          place: "Поштова скринька у під'їзді",
+          type: "Паперова квитанція",
+          title: "«Термінова заборгованість за світло - знижка 15% при оплаті сьогодні»",
+          desc: "У скриньці лежить охайна квитанція з логотипом постачальника, без твого особового рахунку, але з великим QR-кодом і попередженням про відключення через 48 годин.",
+          qrCaption: "Друк на звичайному офісному папері",
+          tampered: false,
+          rawPayload: "https://bit.ly/yasno-bonus-48h",
+          hops: [
+            { code: "301 Moved", risk: "warn", url: "https://bit.ly/yasno-bonus-48h", note: "Комунальні компанії не маскують платіжні посилання через анонімний bit.ly." },
+            { code: "200 OK", risk: "danger", url: "https://energy-cabinet-ua.top/pay/fast", note: "Сторінка просить ввести дані банківської картки та баланс для «перевірки»." }
+          ],
+          isQuishing: true,
+          clues: [
+            { green: false, title: "Немає персональних реквізитів + емоційний тиск", desc: "Справжня платіжка містить твій особовий рахунок, ІБАН отримувача і не обіцяє «термінову знижку 15%»." },
+            { green: false, title: "Редірект із bit.ly на одноденний домен .top", desc: "Комуналку завжди безпечніше оплачувати за шаблоном у власному банківському додатку." }
+          ]
+        },
+        {
+          id: "q3",
+          short: "#3 Telegram",
+          place: "Особисті повідомлення у месенджері",
+          type: "Картинка в чаті",
+          title: "«Тобі подарували Telegram Premium - скануй код у додатку»",
+          desc: "У чаті прилетів скріншот із QR-кодом та інструкцією: «Відкрий Telegram -> Налаштування -> Пристрої -> Підключити пристрій і наведи камеру, щоб активувати подарунок».",
+          qrCaption: "QR надіслано зображенням у чаті",
+          tampered: false,
+          rawPayload: "tg://login?token=AQAA9xK2mP7vLw_fakeSessionToken991",
+          hops: [
+            { code: "APP URI", risk: "danger", url: "tg://login?token=AQAA9xK2mP7vLw_fakeSessionToken991", note: "Це не сайт, а внутрішня команда додатка Telegram на авторизацію НОВОГО пристрою у твій акаунт!" }
+          ],
+          isQuishing: true,
+          clues: [
+            { green: false, title: "Команда tg://login передає сесію зловмиснику", desc: "Щойно ти скануєш такий код через меню «Пристрої», шахрай миттєво входить у твій Telegram без SMS-коду." },
+            { green: false, title: "Соціальна інженерія під виглядом подарунка", desc: "Справжній подарунок Telegram Premium приходить системним повідомленням із кнопкою «Активувати» без жодних QR-кодів." }
+          ]
+        },
+        {
+          id: "q4",
+          short: "#4 Кав'ярня",
+          place: "Столик у знайомій кав'ярні",
+          type: "Дерев'яна підставка",
+          title: "«Електронне меню закладу»",
+          desc: "QR-код вигравіюваний лазером прямо на дерев'яній табличці з назвою кав'ярні. Жодних наліпок зверху немає, оплату карткою ніхто не вимагає.",
+          qrCaption: "Лазерне гравіювання на підставці",
+          tampered: false,
+          rawPayload: "https://menu.kava-kyiv.ua/table/12",
+          hops: [
+            { code: "200 OK", risk: "ok", url: "https://menu.kava-kyiv.ua/table/12", note: "Прямий HTTPS-перехід без жодного проміжного редіректу. Звичайна статична сторінка меню без форм авторизації." }
+          ],
+          isQuishing: false,
+          clues: [
+            { green: true, title: "Відсутність слідів фізичної підміни", desc: "Код нанесено заводським способом (гравіювання), поверх нічого не наклеєно." },
+            { green: true, title: "Прямий релевантний домен без редіректів", desc: "Адреса одразу веде на меню закладу по HTTPS і не просить вводити паролі чи дані картки." }
+          ]
+        },
+        {
+          id: "q5",
+          short: "#5 Пошта IT",
+          place: "Робоча пошта (PDF / картинка в листі)",
+          type: "Корпоративний Quishing",
+          title: "«Обов'язкове оновлення Microsoft 365 MFA до кінця дня»",
+          desc: "У листі немає жодного текстового посилання - лише текст «Відскануйте QR-код телефоном, щоб підтвердити свій обліковий запис». Так зловмисники обходять поштові антифішингові фільтри.",
+          qrCaption: "Зображення всередині корпоративного листа",
+          tampered: false,
+          rawPayload: "https://www.bing.com/ck/a?u=a1aHR0cHM6Ly9sb2dpbi1tMzY1LWF1dGguaWN1L3Nzbw",
+          hops: [
+            { code: "302 Found", risk: "warn", url: "https://www.bing.com/ck/a?u=a1aHR0cHM6Ly9sb2dpbi1tMzY1LWF1dGguaWN1L3Nzbw", note: "Зловживання відкритим редіректом популярного пошуковика, щоб приспати пильність." },
+            { code: "200 OK", risk: "danger", url: "https://login-m365-auth.icu/sso", note: "Клон сторінки входу Microsoft (AiTM-проксі), який перехоплює і пароль, і сесійну cookie 2FA." }
+          ],
+          isQuishing: true,
+          clues: [
+            { green: false, title: "Перенесення атаки з захищеного ПК на телефон", desc: "На робочому ПК стоять EDR і фільтри пошти, а на особистому смартфоні екран менший і легше пропустити чужий домен." },
+            { green: false, title: "Open Redirect -> фейковий домен .icu", desc: "Легітимний початок посилання bing.com лише перенаправляє на фішинговий сервер login-m365-auth.icu." }
+          ]
+        },
+        {
+          id: "q6",
+          short: "#6 Чек ДПС",
+          place: "Фіскальний чек із супермаркету",
+          type: "Термодрук на чеку",
+          title: "«Перевірка фіскального чека в реєстрі ДПС»",
+          desc: "У нижній частині звичайного паперового чека з каси надруковано стандартний QR-код для перевірки справжності розрахункового документа.",
+          qrCaption: "Стандартний термодрук касового апарата",
+          tampered: false,
+          rawPayload: "https://cabinet.tax.gov.ua/cashregs/check?id=3091847221&date=20261221&sm=428.50",
+          hops: [
+            { code: "200 OK", risk: "ok", url: "https://cabinet.tax.gov.ua/cashregs/check?id=3091847221&date=20261221&sm=428.50", note: "Офіційний державний домен tax.gov.ua, прямий перехід без редіректів, відображення даних чека без логіну." }
+          ],
+          isQuishing: false,
+          clues: [
+            { green: true, title: "Офіційна державна доменна зона .gov.ua", desc: "Кореневий домен tax.gov.ua належить Державній податковій службі України." },
+            { green: true, title: "Прозорі параметри і нуль редіректів", desc: "У параметрах передаються лише номер чека, дата та сума - жодного збору персональних даних." }
+          ]
+        }
+      ];
+
+      // DOM
+      const caseStripEl = document.getElementById("caseStrip");
+      const scenePlaceEl = document.getElementById("scenePlace");
+      const sceneTypeEl = document.getElementById("sceneType");
+      const qrCanvas = document.getElementById("qrCanvas");
+      const qrCaptionEl = document.getElementById("qrCaption");
+      const sceneTitleEl = document.getElementById("sceneTitle");
+      const sceneDescEl = document.getElementById("sceneDesc");
+      const scanBtn = document.getElementById("scanBtn");
+      const traceBtn = document.getElementById("traceBtn");
+      const scannerPlaceholderEl = document.getElementById("scannerPlaceholder");
+      const payloadWrapEl = document.getElementById("payloadWrap");
+      const rawPayloadEl = document.getElementById("rawPayload");
+      const hopListEl = document.getElementById("hopList");
+      const btnQuish = document.getElementById("btnQuish");
+      const btnLegit = document.getElementById("btnLegit");
+      const waitingHintEl = document.getElementById("waitingHint");
+      const verdictWrapEl = document.getElementById("verdictWrap");
+      const verdictCardEl = document.getElementById("verdictCard");
+      const verdictTitleEl = document.getElementById("verdictTitle");
+      const verdictSubEl = document.getElementById("verdictSub");
+      const clueListEl = document.getElementById("clueList");
+      const nextCaseBtn = document.getElementById("nextCaseBtn");
+      const scoreTextEl = document.getElementById("scoreText");
+      const scoreFillEl = document.getElementById("scoreFill");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      const answers = {};
+      let activeIdx = 0;
+      let traceRunId = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3200);
+      }
+
+      // Детермінований рендер реалістичного QR-коду на Canvas (+ візуальний ефект наліпки)
+      function drawQr(seedStr, tampered) {
+        const ctx = qrCanvas.getContext("2d");
+        const w = qrCanvas.width;
+        const h = qrCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = "#141c2b";
+        ctx.fillRect(0, 0, w, h);
+
+        if (tampered) {
+          // Фон оригінального (підкладеного) коду
+          ctx.fillStyle = "#cfd8e3";
+          ctx.fillRect(14, 14, w - 28, h - 28);
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(18, 18, 36, 36);
+        }
+
+        ctx.save();
+        if (tampered) {
+          ctx.translate(w / 2 + 2, h / 2 + 1);
+          ctx.rotate(0.055); // легкий перекіс стікера
+          ctx.translate(-w / 2, -h / 2);
+          ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+          ctx.shadowBlur = 8;
+        }
+
+        const pad = 16;
+        const box = w - pad * 2;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(pad, pad, box, box);
+        ctx.shadowBlur = 0;
+
+        const grid = 21;
+        const inner = box - 16;
+        const cell = inner / grid;
+        const ox = pad + 8;
+        const oy = pad + 8;
+
+        let seed = 2166136261;
+        for (let i = 0; i < seedStr.length; i++) {
+          seed ^= seedStr.charCodeAt(i);
+          seed = Math.imul(seed, 16777619) >>> 0;
+        }
+
+        function nextBit() {
+          seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+          return (seed >>> 28) & 1;
+        }
+
+        function isFinderZone(r, c) {
+          return (r < 8 && c < 8) || (r < 8 && c >= grid - 8) || (r >= grid - 8 && c < 8);
+        }
+
+        ctx.fillStyle = "#0b111b";
+        for (let r = 0; r < grid; r++) {
+          for (let c = 0; c < grid; c++) {
+            if (isFinderZone(r, c)) continue;
+            if (nextBit()) {
+              ctx.fillRect(ox + c * cell, oy + r * cell, Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+
+        function drawFinder(sr, sc) {
+          ctx.fillStyle = "#0b111b";
+          ctx.fillRect(ox + sc * cell, oy + sr * cell, 7 * cell, 7 * cell);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(ox + (sc + 1) * cell, oy + (sr + 1) * cell, 5 * cell, 5 * cell);
+          ctx.fillStyle = "#0b111b";
+          ctx.fillRect(ox + (sc + 2) * cell, oy + (sr + 2) * cell, 3 * cell, 3 * cell);
+        }
+
+        drawFinder(0, 0);
+        drawFinder(0, grid - 7);
+        drawFinder(grid - 7, 0);
+
+        if (tampered) {
+          // Загнутий кутик стікера
+          ctx.fillStyle = "#e2e8f0";
+          ctx.beginPath();
+          ctx.moveTo(pad + box - 18, pad + box);
+          ctx.lineTo(pad + box, pad + box - 18);
+          ctx.lineTo(pad + box, pad + box);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function renderStrip() {
+        caseStripEl.innerHTML = "";
+        CASES.forEach((c, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const ans = answers[c.id];
+          let cls = "case-pill";
+          if (idx === activeIdx) cls += " active";
+          else if (ans) cls += ans.correct ? " ok" : " fail";
+          btn.className = cls;
+
+          const mark = ans ? (ans.correct ? " [OK]" : " [X]") : "";
+          btn.textContent = c.short + mark;
+          btn.addEventListener("click", () => loadCase(idx));
+          caseStripEl.appendChild(btn);
+        });
+      }
+
+      function updateScore() {
+        const correct = Object.values(answers).filter((a) => a.correct).length;
+        scoreTextEl.textContent = `${correct} / ${CASES.length}`;
+        scoreFillEl.style.width = `${Math.round((correct / CASES.length) * 100)}%`;
+      }
+
+      function createHopElement(hop, idx) {
+        const card = document.createElement("div");
+        card.className = `hop-item hop-${hop.risk}`;
+
+        const head = document.createElement("div");
+        head.className = "hop-head";
+
+        const step = document.createElement("span");
+        step.style.color = "var(--text-muted)";
+        step.textContent = `Крок ${idx + 1}`;
+
+        const code = document.createElement("span");
+        code.className = "hop-code";
+        if (hop.risk === "danger") code.style.color = "var(--danger)";
+        else if (hop.risk === "warn") code.style.color = "var(--warn)";
+        else code.style.color = "var(--accent)";
+        code.textContent = hop.code;
+
+        head.appendChild(step);
+        head.appendChild(code);
+
+        const url = document.createElement("div");
+        url.className = "hop-url";
+        url.textContent = hop.url;
+
+        const note = document.createElement("div");
+        note.className = "hop-note";
+        note.textContent = hop.note;
+
+        card.appendChild(head);
+        card.appendChild(url);
+        card.appendChild(note);
+        return card;
+      }
+
+      function loadCase(idx) {
+        traceRunId++;
+        activeIdx = idx;
+        const c = CASES[idx];
+
+        scenePlaceEl.textContent = c.place;
+        sceneTypeEl.textContent = c.type;
+        sceneTitleEl.textContent = c.title;
+        sceneDescEl.textContent = c.desc;
+        qrCaptionEl.textContent = c.qrCaption;
+
+        drawQr(c.rawPayload, c.tampered);
+
+        scanBtn.disabled = false;
+        traceBtn.disabled = true;
+        scannerPlaceholderEl.classList.remove("hidden");
+        payloadWrapEl.classList.add("hidden");
+        hopListEl.classList.add("hidden");
+        hopListEl.innerHTML = "";
+
+        const existing = answers[c.id];
+        btnQuish.disabled = Boolean(existing);
+        btnLegit.disabled = Boolean(existing);
+
+        if (existing) {
+          // Якщо кейс уже пройдено - одразу показуємо розшифрований стан
+          scannerPlaceholderEl.classList.add("hidden");
+          payloadWrapEl.classList.remove("hidden");
+          rawPayloadEl.textContent = c.rawPayload;
+          hopListEl.classList.remove("hidden");
+          c.hops.forEach((h, i) => hopListEl.appendChild(createHopElement(h, i)));
+          scanBtn.disabled = true;
+          traceBtn.disabled = true;
+          renderVerdict(c, existing.correct);
+        } else {
+          waitingHintEl.classList.remove("hidden");
+          verdictWrapEl.classList.add("hidden");
+        }
+
+        renderStrip();
+      }
+
+      function renderVerdict(c, isCorrect) {
+        waitingHintEl.classList.add("hidden");
+        verdictWrapEl.classList.remove("hidden");
+
+        verdictCardEl.className = "verdict-card " + (isCorrect ? "v-ok" : "v-fail");
+        verdictTitleEl.style.color = isCorrect ? "var(--accent)" : "var(--danger)";
+
+        if (isCorrect) {
+          verdictTitleEl.textContent = c.isQuishing
+            ? "Точно в ціль - це Quishing!"
+            : "Правильно - QR-код легітимний";
+          verdictSubEl.textContent = "Ти коректно оцінив контекст і фінальну адресу після перенаправлень.";
+        } else {
+          verdictTitleEl.textContent = c.isQuishing
+            ? "Помилка - ти потрапив у пастку Quishing"
+            : "Хибна тривога - код був безпечним";
+          verdictSubEl.textContent = c.isQuishing
+            ? "Проглянь трасування редіректів і ключові індикатори нижче, щоб запам'ятати цю схему."
+            : "Здорова підозрілість корисна, але тут домен офіційний і без прихованих редіректів.";
+        }
+
+        clueListEl.innerHTML = "";
+        c.clues.forEach((clue) => {
+          const item = document.createElement("div");
+          item.className = "clue-item" + (clue.green ? " clue-green" : "");
+          const strong = document.createElement("strong");
+          strong.textContent = clue.title;
+          item.appendChild(strong);
+          item.appendChild(document.createTextNode(clue.desc));
+          clueListEl.appendChild(item);
+        });
+
+        nextCaseBtn.classList.toggle("hidden", activeIdx >= CASES.length - 1);
+      }
+
+      scanBtn.addEventListener("click", () => {
+        const c = CASES[activeIdx];
+        scannerPlaceholderEl.classList.add("hidden");
+        payloadWrapEl.classList.remove("hidden");
+        rawPayloadEl.textContent = c.rawPayload;
+        scanBtn.disabled = true;
+        traceBtn.disabled = false;
+      });
+
+      traceBtn.addEventListener("click", () => {
+        const c = CASES[activeIdx];
+        const currentRun = ++traceRunId;
+        traceBtn.disabled = true;
+        hopListEl.innerHTML = "";
+        hopListEl.classList.remove("hidden");
+
+        c.hops.forEach((hop, idx) => {
+          setTimeout(() => {
+            if (currentRun !== traceRunId) return;
+            hopListEl.appendChild(createHopElement(hop, idx));
+          }, idx * 320);
+        });
+      });
+
+      function handleDecision(userSaysQuish) {
+        const c = CASES[activeIdx];
+        if (answers[c.id]) return;
+
+        const correct = userSaysQuish === c.isQuishing;
+        answers[c.id] = { userSaysQuish, correct };
+
+        btnQuish.disabled = true;
+        btnLegit.disabled = true;
+
+        // Автоматично розкриваємо трасування, якщо юзер натиснув вердикт до нього
+        if (hopListEl.children.length === 0) {
+          scannerPlaceholderEl.classList.add("hidden");
+          payloadWrapEl.classList.remove("hidden");
+          rawPayloadEl.textContent = c.rawPayload;
+          hopListEl.classList.remove("hidden");
+          c.hops.forEach((h, i) => hopListEl.appendChild(createHopElement(h, i)));
+          scanBtn.disabled = true;
+          traceBtn.disabled = true;
+        }
+
+        renderVerdict(c, correct);
+        renderStrip();
+        updateScore();
+      }
+
+      btnQuish.addEventListener("click", () => handleDecision(true));
+      btnLegit.addEventListener("click", () => handleDecision(false));
+
+      nextCaseBtn.addEventListener("click", () => {
+        if (activeIdx < CASES.length - 1) loadCase(activeIdx + 1);
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        const answered = Object.keys(answers).length;
+        if (answered < CASES.length) {
+          showToast(`Пройди всі кейси (${answered}/${CASES.length}), щоб зафіксувати результат`);
+          return;
+        }
+        const correct = Object.values(answers).filter((a) => a.correct).length;
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { score: correct, total: CASES.length });
+        }
+        showToast(`[OK] Вправу #10 (${correct}/${CASES.length}) збережено у BritvaSec Lab`);
+      });
+
+      updateScore();
+      loadCase(0);
+    })();
+  </script>
+</body>
+</html>
