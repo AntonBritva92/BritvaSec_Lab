@@ -156,7 +156,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 3: Механіки",
     tags: ["Wi-Fi", "MITM", "VPN"],
     file: "tools/14-evil-twin.html",
-    status: "ready"
+    status: "soon"
   },
   {
     id: "15-backup-321",
