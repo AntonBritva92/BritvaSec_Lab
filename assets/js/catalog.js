@@ -123,7 +123,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 3: Механіки",
     tags: ["MFA", "FIDO2", "атаки"],
     file: "tools/11-2fa-sim.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "12-osint",

@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #11: Симулятор 2FA (SMS vs TOTP vs Passkey) - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 22px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .picker-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .picker-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .opt-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .opt-btn {
+      text-align: left;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .opt-btn:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .opt-btn.active-def { border-color: var(--accent); background: var(--accent-dim); }
+    .opt-btn.active-atk { border-color: var(--danger); background: rgba(251, 113, 133, 0.12); }
+
+    .opt-name { font-size: 0.9rem; font-weight: 600; margin-bottom: 2px; }
+    .opt-sub { font-size: 0.78rem; color: var(--text-muted); line-height: 1.35; }
+
+    .sim-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stage-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .nodes-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .node-box {
+      padding: 10px 8px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+    }
+    .node-box strong { display: block; font-size: 0.82rem; color: var(--text); margin-bottom: 2px; }
+    .node-box span { color: var(--text-muted); font-size: 0.72rem; }
+    .node-box.node-hit { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.2); }
+    .node-box.node-ok { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0, 229, 160, 0.18); }
+    .node-arrow { color: var(--text-muted); font-weight: 700; }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 150px;
+      margin-bottom: 14px;
+    }
+
+    .log-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+    .log-item.st-warn { border-left-color: var(--warn); }
+    .log-item.st-danger { border-left-color: var(--danger); }
+    .log-item.st-ok { border-left-color: var(--accent); }
+
+    .log-actor {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .verdict-box {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+    .verdict-box.v-ok { border-color: rgba(0, 229, 160, 0.55); }
+    .verdict-box.v-fail { border-color: rgba(251, 113, 133, 0.55); }
+    .verdict-title { font-size: 1.04rem; font-weight: 700; margin-bottom: 5px; }
+    .verdict-text { font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 8px; }
+    .verdict-fix { font-size: 0.82rem; color: var(--text); padding-top: 8px; border-top: 1px solid var(--border); }
+
+    /* Matrix 4x4 */
+    .matrix-wrap { overflow-x: auto; margin-top: 10px; }
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+    }
+    .matrix-table th, .matrix-table td {
+      border: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .matrix-table th { background: var(--bg); color: var(--text-muted); font-weight: 600; }
+    .matrix-table th.row-head { text-align: left; color: var(--text); min-width: 100px; }
+
+    .m-cell {
+      cursor: pointer;
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      transition: background 0.15s ease;
+    }
+    .m-cell:hover { background: var(--bg-hover); }
+    .m-cell.cell-ok { background: rgba(0, 229, 160, 0.14); color: var(--accent); font-weight: 700; }
+    .m-cell.cell-fail { background: rgba(251, 113, 133, 0.16); color: var(--danger); font-weight: 700; }
+    .m-cell.cell-selected { outline: 2px solid var(--info); outline-offset: -2px; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 920px) {
+      .picker-grid, .sim-layout { grid-template-columns: 1fr; }
+      .nodes-row { grid-template-columns: 1fr; }
+      .node-arrow { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - безпечна симуляція механік MFA
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l3">ВПРАВА #11 - Рівень 3: Механіки</span>
+      </div>
+      <h1>Симулятор 2FA (SMS vs TOTP vs Passkey)</h1>
+      <p>
+        Не всяка двофакторна автентифікація захищає однаково. Комбінуй типи захисту та реальні вектори атак нижче, щоб наочно побачити, де ламається SMS, як AiTM-проксі обходить коди з Authenticator і в чому реальна сила (та межа) Passkey / FIDO2.
+      </p>
+    </header>
+
+    <section class="picker-grid">
+      <div class="panel">
+        <div class="picker-title">
+          <span>1. Обери захист акаунта</span>
+          <span style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent);">ЗАХИСТ</span>
+        </div>
+        <div class="opt-list" id="defenseList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="picker-title">
+          <span>2. Обери атаку зловмисника</span>
+          <span style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--danger);">АТАКА</span>
+        </div>
+        <div class="opt-list" id="attackList"></div>
+      </div>
+    </section>
+
+    <div class="sim-layout">
+      <main class="panel">
+        <div class="stage-bar">
+          <div>
+            <strong id="pairTitle" style="font-size: 0.98rem;">-</strong>
+          </div>
+          <button type="button" class="btn btn-primary" id="runBtn">Запустити симуляцію</button>
+        </div>
+
+        <div class="nodes-row">
+          <div class="node-box" id="nodeVictim">
+            <strong>Жертва</strong>
+            <span id="nodeVictimSub">Браузер / телефон</span>
+          </div>
+          <div class="node-arrow">-></div>
+          <div class="node-box" id="nodeMid">
+            <strong>Вектор атаки</strong>
+            <span id="nodeMidSub">Канал / перехоплення</span>
+          </div>
+          <div class="node-arrow">-></div>
+          <div class="node-box" id="nodeServer">
+            <strong>Сервер сервісу</strong>
+            <span>real-bank.ua</span>
+          </div>
+        </div>
+
+        <div class="log-list" id="logList"></div>
+
+        <div class="verdict-box" id="verdictBox">
+          <div class="verdict-title" id="verdictTitle">Очікування запуску</div>
+          <p class="verdict-text" id="verdictText">Натисни «Запустити симуляцію», щоб прогнати обрану комбінацію.</p>
+          <div class="verdict-fix" id="verdictFix"></div>
+        </div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.96rem;">Матриця стійкості (4x4)</h2>
+            <button type="button" class="btn" id="runAllBtn" style="padding: 5px 10px; font-size: 0.76rem;">
+              Прогнати всі 16
+            </button>
+          </div>
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 4px;">
+            Клікай по будь-якій клітинці матриці, щоб миттєво розібрати цю комбінацію.
+          </p>
+
+          <div class="matrix-wrap">
+            <table class="matrix-table" id="matrixTable"></table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 8px;">
+            <span style="color: var(--text-muted);">Перевірено сценаріїв:</span>
+            <strong id="testedCounter" style="font-family: var(--font-mono); color: var(--accent);">0 / 16</strong>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="testedBar"></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "11-2fa-sim";
+
+      const DEFENSES = [
+        { id: "pwd", short: "Пароль", name: "Тільки пароль", sub: "Класичний логін і пароль без другого фактора" },
+        { id: "sms", short: "SMS 2FA", name: "Пароль + SMS 2FA", sub: "Одноразовий код приходить через мобільну мережу" },
+        { id: "totp", short: "TOTP", name: "Пароль + TOTP (Authenticator)", sub: "Офлайн-генератор 6 цифр (2FAS, Google/Ente Auth)" },
+        { id: "passkey", short: "Passkey", name: "Passkey / FIDO2 ключ", sub: "Криптографічний підпис із прив'язкою до домену (origin)" }
+      ];
+
+      const ATTACKS = [
+        { id: "leak", short: "Витік", name: "Витік бази паролів", sub: "Credential stuffing: зловмисник має твій логін і пароль зі старого зливу" },
+        { id: "simswap", short: "SIM-своп", name: "SIM-свопінг / Переадресація", sub: "Перевипуск eSIM або перехоплення номера + відомий пароль / скидання" },
+        { id: "aitm", short: "AiTM", name: "AiTM-фішинг (Evilginx)", sub: "Реверс-проксі на фейковому домені bank-login.xyz у реальному часі" },
+        { id: "stealer", short: "Стілер", name: "Інфостілер на ПК", sub: "Шкідлива програма з кряку краде активні cookies просто з браузера" }
+      ];
+
+      const MATRIX = {
+        pwd_leak: {
+          survived: false,
+          verdict: "Акаунт зламано за секунду",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Бере пару email + пароль зі злитої бази іншого сайту." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Пароль збігся. Додаткових перевірок немає - вхід відкрито." }
+          ],
+          why: "Без 2FA будь-який повторно використаний пароль із давнього витоку віддає акаунт автоматизованим ботам.",
+          fix: "Постав менеджер паролів (унікальний пароль на кожен сервіс) і ввімкни хоча б TOTP."
+        },
+        pwd_simswap: {
+          survived: false,
+          verdict: "Акаунт зламано через скидання пароля",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Перевипускає SIM на себе і тисне «Забув пароль» на сервісі." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Надсилає код відновлення в SMS. Зловмисник задає новий пароль." }
+          ],
+          why: "Якщо номер телефону є єдиним каналом відновлення, перехоплення SIM відкриває двері без знання старого пароля.",
+          fix: "Прив'яжи номер до паспорта у оператора та вимкни відновлення акаунта лише через SMS."
+        },
+        pwd_aitm: {
+          survived: false,
+          verdict: "Логін і пароль перехоплено напряму",
+          steps: [
+            { actor: "Жертва", st: "warn", text: "Переходить на фейковий домен bank-login.xyz і вводить пароль." },
+            { actor: "AiTM-проксі", st: "danger", text: "Перехоплює пароль у відкритому вигляді та входить у справжній сервіс." }
+          ],
+          why: "Проти сучасного фішингу один пароль безсилий - достатньо помилитися один раз у поспіху.",
+          fix: "Переходь на Passkey або апаратні ключі FIDO2, які фізично перевіряють домен."
+        },
+        pwd_stealer: {
+          survived: false,
+          verdict: "Вкрадено збережені паролі й активні сесії",
+          steps: [
+            { actor: "Інфостілер", st: "danger", text: "Після запуску піратського софту вивантажує базу паролів і cookies браузера." },
+            { actor: "Зловмисник", st: "danger", text: "Імпортує cookies у свій браузер і миттєво опиняється в акаунті." }
+          ],
+          why: "Якщо на ПК працює шкідливий код із правами користувача, жодна складність пароля вже не допомагає.",
+          fix: "Нуль піратського софту на основному ПК + зберігання паролів у зашифрованому менеджері (KeePassXC / Bitwarden)."
+        },
+
+        sms_leak: {
+          survived: true,
+          verdict: "Захист вистояв (але пароль скомпрометовано)",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Вводить вкрадений зі зливу пароль на real-bank.ua." },
+            { actor: "Сервер real-bank.ua", st: "ok", text: "Вимагає 6-значний SMS-код. Тобі прилітає несподіване SMS - вхід заблоковано." }
+          ],
+          why: "Навіть базовий SMS 2FA надійно зупиняє масові автоматизовані атаки по злитих базах паролів.",
+          fix: "Якщо отримав SMS-код, якого не запитував - негайно міняй пароль, його вже знають."
+        },
+        sms_simswap: {
+          survived: false,
+          verdict: "SMS 2FA пробито через перехоплення номера",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Захоплює твій номер через перевипуск eSIM або переадресацію дзвінків." },
+            { actor: "Мобільна мережа", st: "danger", text: "SMS-код від real-bank.ua летить прямо на телефон шахрая." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Код валідний. Зловмисник отримує повний доступ." }
+          ],
+          why: "SMS-канал не належить тобі - ти повністю залежиш від безпеки процедур мобільного оператора.",
+          fix: "Заміни SMS на додаток TOTP або Passkey скрізь, де це підтримується, і постав заборону на віддалену заміну SIM."
+        },
+        sms_aitm: {
+          survived: false,
+          verdict: "AiTM-проксі обійшов SMS 2FA в реальному часі",
+          steps: [
+            { actor: "Жертва", st: "warn", text: "Вводить пароль і щойно отриманий SMS-код на фішинговому bank-login.xyz." },
+            { actor: "AiTM-проксі", st: "danger", text: "Миттєво пересилає пароль + код на справжній real-bank.ua." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Видає сесійну cookie (Set-Cookie). Проксі краде її - 2FA пройдено!" }
+          ],
+          why: "Одноразовий код не знає, на якому домені ти його вводиш. Проксі-сервер просто передає його далі за 200 мс.",
+          fix: "Для критичних акаунтів (пошта, хмара, GitHub, робота) використовуй Passkey / FIDO2."
+        },
+        sms_stealer: {
+          survived: false,
+          verdict: "Сесію викрадено в обхід 2FA",
+          steps: [
+            { actor: "Інфостілер", st: "danger", text: "Зчитує вже авторизовану session cookie з профілю Chrome/Edge." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Бачить валідну cookie і не запитує SMS повторно." }
+          ],
+          why: "2FA перевіряється лише під час логіну. Викрадена cookie дозволяє зайти без пароля й без другого фактора.",
+          fix: "Чистота ОС (без кряків), актуальний браузер, вихід із критичних кабінетів і ревізія активних сесій."
+        },
+
+        totp_leak: {
+          survived: true,
+          verdict: "Захист вистояв",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Пробує зайти зі злитим паролем." },
+            { actor: "Сервер real-bank.ua", st: "ok", text: "Вимагає поточний 6-значний TOTP-код, який генерується офлайн на твоєму пристрої. Вхід відхилено." }
+          ],
+          why: "Без доступу до секретного ключа в додатку-автентифікаторі знання одного пароля недостатньо.",
+          fix: "Зміни скомпрометований пароль і переконайся, що резервні коди TOTP збережені офлайн."
+        },
+        totp_simswap: {
+          survived: true,
+          verdict: "Захист вистояв - мобільний оператор ні до чого",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Захопив твій мобільний номер через SIM-свопінг і намагається увійти." },
+            { actor: "Додаток TOTP", st: "ok", text: "Коди генеруються локально на твоєму смартфоні через HMAC-SHA-1 без участі SIM-картки." },
+            { actor: "Сервер real-bank.ua", st: "ok", text: "Атаку відбито (якщо сервіс не дозволяє обійти TOTP через резервну SMS)." }
+          ],
+          why: "Головна перевага TOTP над SMS - повна незалежність від стільникового оператора.",
+          fix: "Перевір у налаштуваннях акаунта, щоб SMS не залишалася увімкненим «запасним входом» поруч із TOTP."
+        },
+        totp_aitm: {
+          survived: false,
+          verdict: "TOTP пробито через AiTM-проксі!",
+          steps: [
+            { actor: "Жертва", st: "warn", text: "Заходить на фейковий bank-login.xyz, вводить пароль і свіжий 6-значний код з Authenticator." },
+            { actor: "AiTM-проксі", st: "danger", text: "В реальному часі транслює код на справжній real-bank.ua, поки діють 30 секунд." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Видає токен сесії. Зловмисник перехоплює cookie і заходить в акаунт." }
+          ],
+          why: "Це головний міф про 2FA: звичайний TOTP-код НЕ захищає від проксі-фішингу, бо людина сама вводить цифри на чужому сайті.",
+          fix: "Лише Passkey / FIDO2 (WebAuthn) або уважна перевірка домену захищають від AiTM-фішингу."
+        },
+        totp_stealer: {
+          survived: false,
+          verdict: "Сесію викрадено в обхід TOTP",
+          steps: [
+            { actor: "Інфостілер", st: "danger", text: "Краде активний токен сесії з папки браузера на зараженому ПК." },
+            { actor: "Сервер real-bank.ua", st: "danger", text: "Приймає викрадену сесію без повторного запиту TOTP." }
+          ],
+          why: "Жоден метод 2FA не лікує вже заражену операційну систему.",
+          fix: "Гігієна пристрою: ліцензійний/open-source софт, оновлення браузера та ізоляція ризикових запусків у VM."
+        },
+
+        passkey_leak: {
+          survived: true,
+          verdict: "Захист вистояв - пароля взагалі немає",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Перебирає бази злитих паролів проти твого email." },
+            { actor: "Сервер real-bank.ua", st: "ok", text: "Для входу потрібен криптографічний підпис приватного ключа, який ніколи не покидає твій пристрій." }
+          ],
+          why: "Passkey базується на асиметричній криптографії: на сервері лежить лише публічний ключ, красти зі зливів нічого.",
+          fix: "Тримай резервний Passkey (другий пристрій або апаратний ключ YubiKey) на випадок втрати основного."
+        },
+        passkey_simswap: {
+          survived: true,
+          verdict: "Захист вистояв повністю",
+          steps: [
+            { actor: "Зловмисник", st: "warn", text: "Перехопив твій номер телефону через оператора." },
+            { actor: "Сервер real-bank.ua", st: "ok", text: "Вимагає FIDO2-підпис (біометрія / PIN на пристрої). Номер SIM у процесі не бере участі." }
+          ],
+          why: "Passkey фізично і криптографічно відв'язаний від мобільних мереж і SMS.",
+          fix: "Вимикай SMS-відновлення там, де це можливо, після налаштування двох Passkey."
+        },
+        passkey_aitm: {
+          survived: true,
+          verdict: "AiTM-фішинг провалився! (Головна суперсила Passkey)",
+          steps: [
+            { actor: "Жертва", st: "warn", text: "Помилково відкриває фішинговий проксі bank-login.xyz і тисне «Увійти»." },
+            { actor: "Браузер (WebAuthn)", st: "ok", text: "Перевіряє origin: запит прийшов із bank-login.xyz, а ключ прив'язаний до real-bank.ua!" },
+            { actor: "Passkey / FIDO2", st: "ok", text: "Автоматично відмовляється підписувати челендж. Проксі отримує нуль даних." }
+          ],
+          why: "Origin Binding - це єдиний масовий механізм, який ламає AiTM-фішинг на рівні протоколу, навіть якщо людина не помітила підробку.",
+          fix: "Вмикай Passkey у першу чергу на Google, Apple ID, GitHub, менеджері паролів і робочому SSO."
+        },
+        passkey_stealer: {
+          survived: false,
+          verdict: "Межа захисту: активну сесію все одно вкрадено",
+          steps: [
+            { actor: "Інфостілер", st: "danger", text: "Не може вкрасти сам приватний ключ Passkey (він у TPM / Secure Enclave), але забирає вже відкриту cookie у браузері." },
+            { actor: "Зловмисник", st: "danger", text: "Використовує викрадену сесію до її завершення або спрацювання Device Bound Session." }
+          ],
+          why: "Важливе протверезіння: Passkey - це броня від фішингу, але не чарівна пігулка від зараження самого комп'ютера.",
+          fix: "Захист завжди багатошаровий: Passkey + чиста ОС + оновлення браузера + контроль активних сесій."
+        }
+      };
+
+      const defenseListEl = document.getElementById("defenseList");
+      const attackListEl = document.getElementById("attackList");
+      const pairTitleEl = document.getElementById("pairTitle");
+      const runBtn = document.getElementById("runBtn");
+      const runAllBtn = document.getElementById("runAllBtn");
+      const nodeVictimEl = document.getElementById("nodeVictim");
+      const nodeMidEl = document.getElementById("nodeMid");
+      const nodeMidSubEl = document.getElementById("nodeMidSub");
+      const nodeServerEl = document.getElementById("nodeServer");
+      const logListEl = document.getElementById("logList");
+      const verdictBoxEl = document.getElementById("verdictBox");
+      const verdictTitleEl = document.getElementById("verdictTitle");
+      const verdictTextEl = document.getElementById("verdictText");
+      const verdictFixEl = document.getElementById("verdictFix");
+      const matrixTableEl = document.getElementById("matrixTable");
+      const testedCounterEl = document.getElementById("testedCounter");
+      const testedBarEl = document.getElementById("testedBar");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      let selectedDef = "totp";
+      let selectedAtk = "aitm";
+      let runSeq = 0;
+      const testedSet = new Set();
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3000);
+      }
+
+      function renderPickers() {
+        defenseListEl.innerHTML = "";
+        DEFENSES.forEach((d) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt-btn" + (d.id === selectedDef ? " active-def" : "");
+          const n = document.createElement("div");
+          n.className = "opt-name";
+          n.textContent = d.name;
+          const s = document.createElement("div");
+          s.className = "opt-sub";
+          s.textContent = d.sub;
+          btn.appendChild(n);
+          btn.appendChild(s);
+          btn.addEventListener("click", () => {
+            selectedDef = d.id;
+            renderPickers();
+            runSimulation(true);
+          });
+          defenseListEl.appendChild(btn);
+        });
+
+        attackListEl.innerHTML = "";
+        ATTACKS.forEach((a) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt-btn" + (a.id === selectedAtk ? " active-atk" : "");
+          const n = document.createElement("div");
+          n.className = "opt-name";
+          n.textContent = a.name;
+          const s = document.createElement("div");
+          s.className = "opt-sub";
+          s.textContent = a.sub;
+          btn.appendChild(n);
+          btn.appendChild(s);
+          btn.addEventListener("click", () => {
+            selectedAtk = a.id;
+            renderPickers();
+            runSimulation(true);
+          });
+          attackListEl.appendChild(btn);
+        });
+      }
+
+      function renderMatrix() {
+        matrixTableEl.innerHTML = "";
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+        const corner = document.createElement("th");
+        corner.textContent = "Захист \\ Атака";
+        headRow.appendChild(corner);
+        ATTACKS.forEach((a) => {
+          const th = document.createElement("th");
+          th.textContent = a.short;
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        matrixTableEl.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        DEFENSES.forEach((d) => {
+          const tr = document.createElement("tr");
+          const rh = document.createElement("th");
+          rh.className = "row-head";
+          rh.textContent = d.short;
+          tr.appendChild(rh);
+
+          ATTACKS.forEach((a) => {
+            const key = `${d.id}_${a.id}`;
+            const td = document.createElement("td");
+            let cls = "m-cell";
+            if (d.id === selectedDef && a.id === selectedAtk) cls += " cell-selected";
+
+            if (testedSet.has(key)) {
+              const res = MATRIX[key];
+              cls += res.survived ? " cell-ok" : " cell-fail";
+              td.textContent = res.survived ? "OK" : "FAIL";
+            } else {
+              td.textContent = "?";
+            }
+
+            td.className = cls;
+            td.addEventListener("click", () => {
+              selectedDef = d.id;
+              selectedAtk = a.id;
+              renderPickers();
+              runSimulation(true);
+            });
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        matrixTableEl.appendChild(tbody);
+
+        testedCounterEl.textContent = `${testedSet.size} / 16`;
+        testedBarEl.style.width = `${Math.round((testedSet.size / 16) * 100)}%`;
+      }
+
+      function runSimulation(animate) {
+        const myRun = ++runSeq;
+        const def = DEFENSES.find((d) => d.id === selectedDef);
+        const atk = ATTACKS.find((a) => a.id === selectedAtk);
+        const key = `${selectedDef}_${selectedAtk}`;
+        const sc = MATRIX[key];
+
+        pairTitleEl.textContent = `${def.name}  vs  ${atk.name}`;
+        nodeMidSubEl.textContent = atk.short;
+
+        nodeVictimEl.className = "node-box";
+        nodeMidEl.className = "node-box";
+        nodeServerEl.className = "node-box";
+        logListEl.innerHTML = "";
+        verdictBoxEl.className = "verdict-box";
+        verdictTitleEl.style.color = "var(--text-muted)";
+        verdictTitleEl.textContent = "Виконання симуляції...";
+        verdictTextEl.textContent = "";
+        verdictFixEl.textContent = "";
+
+        const stepDelay = animate ? 280 : 0;
+
+        sc.steps.forEach((step, idx) => {
+          setTimeout(() => {
+            if (myRun !== runSeq) return;
+            const item = document.createElement("div");
+            item.className = `log-item st-${step.st}`;
+            const actor = document.createElement("div");
+            actor.className = "log-actor";
+            actor.textContent = `[Крок ${idx + 1}] ${step.actor}`;
+            const body = document.createElement("div");
+            body.textContent = step.text;
+            item.appendChild(actor);
+            item.appendChild(body);
+            logListEl.appendChild(item);
+
+            if (idx === sc.steps.length - 1) {
+              testedSet.add(key);
+              nodeMidEl.className = "node-box " + (sc.survived ? "node-ok" : "node-hit");
+              nodeServerEl.className = "node-box " + (sc.survived ? "node-ok" : "node-hit");
+
+              verdictBoxEl.className = "verdict-box " + (sc.survived ? "v-ok" : "v-fail");
+              verdictTitleEl.style.color = sc.survived ? "var(--accent)" : "var(--danger)";
+              verdictTitleEl.textContent = (sc.survived ? "[OK] " : "[X] ") + sc.verdict;
+              verdictTextEl.textContent = sc.why;
+              verdictFixEl.textContent = "Що робити: " + sc.fix;
+              renderMatrix();
+            }
+          }, idx * stepDelay);
+        });
+      }
+
+      runBtn.addEventListener("click", () => runSimulation(true));
+
+      runAllBtn.addEventListener("click", () => {
+        Object.keys(MATRIX).forEach((k) => testedSet.add(k));
+        renderMatrix();
+        runSimulation(false);
+        showToast("[OK] Усі 16 комбінацій заповнено - клікай по клітинках для розбору");
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (testedSet.size < 4) {
+          showToast(`Перевір хоча б 4 сценарії (зараз ${testedSet.size}/4)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { tested: testedSet.size, total: 16 });
+        }
+        showToast(`[OK] Вправу #11 (${testedSet.size}/16) збережено у BritvaSec Lab`);
+      });
+
+      renderPickers();
+      renderMatrix();
+      runSimulation(true);
+    })();
+  </script>
+</body>
+</html>
