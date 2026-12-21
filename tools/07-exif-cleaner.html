@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #07: Інспектор і очищувач EXIF - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 24px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg-elevated);
+      padding: 34px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      margin-bottom: 20px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .dropzone-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 6px; }
+    .dropzone-sub { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 14px; }
+    .drop-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+    .exif-layout {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .preview-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 360px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .file-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-pill {
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .stat-pill span { display: block; color: var(--text-muted); font-size: 0.7rem; margin-bottom: 2px; }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-top: 8px;
+    }
+
+    .meta-table tr { border-bottom: 1px solid var(--border); }
+    .meta-table tr:last-child { border-bottom: none; }
+    .meta-table th {
+      text-align: left;
+      padding: 9px 10px 9px 0;
+      color: var(--text-muted);
+      font-weight: 500;
+      width: 42%;
+      vertical-align: top;
+    }
+    .meta-table td {
+      padding: 9px 0;
+      font-family: var(--font-mono);
+      word-break: break-word;
+      color: var(--text);
+    }
+
+    .risk-high { color: var(--danger) !important; font-weight: 700; }
+    .risk-warn { color: var(--warn) !important; }
+    .risk-ok { color: var(--accent) !important; }
+
+    .clean-result {
+      margin-top: 14px;
+      padding: 13px;
+      border-radius: 9px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 160, 0.4);
+      font-size: 0.84rem;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .exif-layout { grid-template-columns: 1fr; }
+      .file-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - фото не відправляється на сервер
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l2">ВПРАВА #07 - Рівень 2: Браузер</span>
+      </div>
+      <h1>Інспектор і очищувач EXIF-метаданих</h1>
+      <p>
+        Коли ти фотографуєш на смартфон, всередині файлу часто записуються модель пристрою, точна дата та GPS-координати.
+        Перетягни сюди фото (JPEG), щоб побачити приховані дані й завантажити очищену копію без метаданих через HTML5 Canvas.
+      </p>
+    </header>
+
+    <section class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" class="hidden">
+      <div class="dropzone-title">Перетягни фото сюди або вибери файл</div>
+      <div class="dropzone-sub">Підтримується JPEG (повний розбір EXIF), PNG та WebP (перезбереження без метаданих)</div>
+      <div class="drop-actions">
+        <button type="button" class="btn btn-primary" id="pickBtn">Вибрати фото з пристрою</button>
+        <button type="button" class="btn" id="demoBtn">Завантажити демо-фото з GPS</button>
+      </div>
+    </section>
+
+    <div id="resultLayout" class="exif-layout hidden">
+      <main class="panel">
+        <div class="preview-box">
+          <img id="imgPreview" alt="Попередній перегляд фото">
+        </div>
+
+        <div class="file-stats">
+          <div class="stat-pill"><span>Ім'я файлу</span><strong id="stName">-</strong></div>
+          <div class="stat-pill"><span>Розмір</span><strong id="stSize">-</strong></div>
+          <div class="stat-pill"><span>Роздільна здатність</span><strong id="stDims">-</strong></div>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-primary" id="cleanBtn" style="flex: 1;">
+            Очистити EXIF і скачати чисте фото
+          </button>
+          <button type="button" class="btn" id="clearBtn">Інше фото</button>
+        </div>
+
+        <div id="cleanResult" class="clean-result hidden"></div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <h2 style="font-size: 1rem;">Знайдені метадані</h2>
+            <span id="exifBadge" class="badge badge-l2">-</span>
+          </div>
+          <p id="exifSummary" style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 8px;"></p>
+
+          <table class="meta-table">
+            <tbody id="metaBody"></tbody>
+          </table>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.94rem; margin-bottom: 6px;">Навіщо це знати?</h2>
+          <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+            Більшість соцмереж (Telegram, Instagram, X) зазвичай ріжуть EXIF при стисненні, але при відправці фото <strong>«як документ / файл»</strong> або через пошту метадані часто долітають до отримувача у повному обсязі.
+          </p>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "07-exif-cleaner";
+
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("fileInput");
+      const pickBtn = document.getElementById("pickBtn");
+      const demoBtn = document.getElementById("demoBtn");
+      const resultLayout = document.getElementById("resultLayout");
+      const imgPreview = document.getElementById("imgPreview");
+      const stName = document.getElementById("stName");
+      const stSize = document.getElementById("stSize");
+      const stDims = document.getElementById("stDims");
+      const cleanBtn = document.getElementById("cleanBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const cleanResult = document.getElementById("cleanResult");
+      const exifBadge = document.getElementById("exifBadge");
+      const exifSummary = document.getElementById("exifSummary");
+      const metaBody = document.getElementById("metaBody");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let currentFileName = "photo.jpg";
+      let currentObjectUrl = null;
+      let cleanedCount = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3200);
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + " Б";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " КБ";
+        return (bytes / (1024 * 1024)).toFixed(2) + " МБ";
+      }
+
+      function readAscii(view, offset, length) {
+        let out = "";
+        for (let i = 0; i < length; i++) {
+          if (offset + i >= view.byteLength) break;
+          const code = view.getUint8(offset + i);
+          if (code === 0) break;
+          out += String.fromCharCode(code);
+        }
+        return out.trim();
+      }
+
+      function readRational(view, offset, littleEndian) {
+        const num = view.getUint32(offset, littleEndian);
+        const den = view.getUint32(offset + 4, littleEndian);
+        return den === 0 ? 0 : num / den;
+      }
+
+      function dmsToDecimal(view, offset, littleEndian, ref) {
+        const d = readRational(view, offset, littleEndian);
+        const m = readRational(view, offset + 8, littleEndian);
+        const s = readRational(view, offset + 16, littleEndian);
+        let dec = d + m / 60 + s / 3600;
+        if (ref === "S" || ref === "W") dec = -dec;
+        return dec;
+      }
+
+      function parseIfd(view, tiffStart, ifdOffset, littleEndian, tagMap) {
+        const result = {};
+        const pos = tiffStart + ifdOffset;
+        if (pos + 2 > view.byteLength) return result;
+        const count = view.getUint16(pos, littleEndian);
+
+        for (let i = 0; i < count; i++) {
+          const entry = pos + 2 + i * 12;
+          if (entry + 12 > view.byteLength) break;
+          const tag = view.getUint16(entry, littleEndian);
+          const type = view.getUint16(entry + 2, littleEndian);
+          const numValues = view.getUint32(entry + 4, littleEndian);
+          const valueOffset = view.getUint32(entry + 8, littleEndian);
+          const name = tagMap[tag];
+          if (!name) continue;
+
+          if (type === 2) {
+            const strOffset = numValues > 4 ? tiffStart + valueOffset : entry + 8;
+            result[name] = readAscii(view, strOffset, numValues);
+          } else if (type === 4) {
+            result[name] = valueOffset;
+          } else if (type === 5 && (tag === 0x0002 || tag === 0x0004)) {
+            const coordOffset = tiffStart + valueOffset;
+            if (coordOffset + 24 <= view.byteLength) {
+              result[name] = coordOffset;
+            }
+          }
+        }
+        return result;
+      }
+      function parseExif(arrayBuffer) {
+        const view = new DataView(arrayBuffer);
+        if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) {
+          return { format: "non-jpeg", found: false, data: {} };
+        }
+
+        let offset = 2;
+        while (offset + 4 < view.byteLength) {
+          const marker = view.getUint16(offset, false);
+          offset += 2;
+          const length = view.getUint16(offset, false);
+
+          if (marker === 0xffe1) {
+            const header = readAscii(view, offset + 2, 4);
+            if (header === "Exif") {
+              const tiffStart = offset + 8;
+              const littleEndian = view.getUint16(tiffStart, false) === 0x4949;
+              const ifd0Offset = view.getUint32(tiffStart + 4, littleEndian);
+
+              const mainTags = {
+                0x010f: "Make",
+                0x0110: "Model",
+                0x0131: "Software",
+                0x0132: "DateTime",
+                0x8769: "ExifIFDPointer",
+                0x8825: "GPSIFDPointer"
+              };
+
+              const main = parseIfd(view, tiffStart, ifd0Offset, littleEndian, mainTags);
+              const out = {};
+              if (main.Make) out.Make = main.Make;
+              if (main.Model) out.Model = main.Model;
+              if (main.Software) out.Software = main.Software;
+              if (main.DateTime) out.DateTime = main.DateTime;
+
+              if (main.ExifIFDPointer) {
+                const sub = parseIfd(view, tiffStart, main.ExifIFDPointer, littleEndian, {
+                  0x9003: "DateTimeOriginal"
+                });
+                if (sub.DateTimeOriginal) out.DateTimeOriginal = sub.DateTimeOriginal;
+              }
+
+              if (main.GPSIFDPointer) {
+                const gps = parseIfd(view, tiffStart, main.GPSIFDPointer, littleEndian, {
+                  0x0001: "LatRef",
+                  0x0002: "LatOffset",
+                  0x0003: "LonRef",
+                  0x0004: "LonOffset"
+                });
+                if (gps.LatOffset && gps.LonOffset) {
+                  const lat = dmsToDecimal(view, gps.LatOffset, littleEndian, gps.LatRef || "N");
+                  const lon = dmsToDecimal(view, gps.LonOffset, littleEndian, gps.LonRef || "E");
+                  out.GPS = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+                }
+              }
+
+              return {
+                format: "jpeg",
+                found: Object.keys(out).length > 0,
+                data: out
+              };
+            }
+          }
+          offset += length;
+        }
+        return { format: "jpeg", found: false, data: {} };
+      }
+
+      function addMetaRow(label, value, riskClass) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = label;
+        const td = document.createElement("td");
+        td.textContent = value;
+        if (riskClass) td.className = riskClass;
+        tr.appendChild(th);
+        tr.appendChild(td);
+        metaBody.appendChild(tr);
+      }
+
+      function renderExif(res) {
+        metaBody.innerHTML = "";
+
+        if (res.format !== "jpeg") {
+          exifBadge.textContent = "PNG / WebP";
+          exifBadge.className = "badge badge-l2";
+          exifSummary.textContent = "Базовий EXIF-парсер розбирає JPEG-файли. Проте перезбереження через Canvas гарантовано прибере будь-які службові чанки і з PNG/WebP.";
+          addMetaRow("Статус", "EXIF-блок JPEG відсутній", "risk-ok");
+          return;
+        }
+
+        if (!res.found) {
+          exifBadge.textContent = "Чисто";
+          exifBadge.className = "badge badge-l1";
+          exifSummary.textContent = "У цьому JPEG не знайдено відкритих полів камери, дати чи GPS-координат.";
+          addMetaRow("Метадані EXIF", "Не виявлено", "risk-ok");
+          return;
+        }
+
+        const d = res.data;
+        if (d.GPS) {
+          exifBadge.textContent = "Виявлено GPS!";
+          exifBadge.className = "badge badge-l4";
+          exifSummary.textContent = "Увага: у файлі збережені точні координати зйомки. Перед публікацією чи відправкою як документ їх краще очистити.";
+        } else {
+          exifBadge.textContent = "Є метадані";
+          exifBadge.className = "badge badge-l3";
+          exifSummary.textContent = "GPS немає, але файл містить інформацію про пристрій або дату зйомки.";
+        }
+
+        if (d.GPS) addMetaRow("GPS-координати", d.GPS, "risk-high");
+        if (d.Make) addMetaRow("Виробник", d.Make, "risk-warn");
+        if (d.Model) addMetaRow("Модель пристрою", d.Model, "risk-warn");
+        if (d.DateTimeOriginal || d.DateTime) {
+          addMetaRow("Дата і час зйомки", d.DateTimeOriginal || d.DateTime, "risk-warn");
+        }
+        if (d.Software) addMetaRow("Програма / ОС", d.Software);
+      }
+
+      function processFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          showToast("Вибери файл зображення (JPEG, PNG або WebP)");
+          return;
+        }
+        currentFileName = file.name || "photo.jpg";
+        cleanResult.classList.add("hidden");
+
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+        imgPreview.src = currentObjectUrl;
+
+        imgPreview.onload = () => {
+          stDims.textContent = `${imgPreview.naturalWidth} x ${imgPreview.naturalHeight}`;
+        };
+
+        stName.textContent = currentFileName;
+        stSize.textContent = formatBytes(file.size);
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const parsed = parseExif(e.target.result);
+          renderExif(parsed);
+          resultLayout.classList.remove("hidden");
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      // Створює демо-JPEG із вбудованими фейковими EXIF/GPS (повністю в пам'яті)
+      function buildDemoJpegWithExif() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 800;
+        canvas.height = 480;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#111927";
+        ctx.fillRect(0, 0, 800, 480);
+        ctx.strokeStyle = "#00e5a0";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 24, 752, 432);
+        ctx.fillStyle = "#e6edf7";
+        ctx.font = "bold 36px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("BritvaSec Lab - Демо фото", 400, 210);
+        ctx.fillStyle = "#fb7185";
+        ctx.font = "22px monospace";
+        ctx.fillText("Містить штучний EXIF (iPhone 16 + GPS Київ)", 400, 265);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+        const bin = atob(dataUrl.split(",")[1]);
+        const jpegBytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) jpegBytes[i] = bin.charCodeAt(i);
+
+        // Формуємо мінімальний APP1 EXIF-сегмент (little-endian)
+        const exifData = [
+          // Header "Exif\0\0" + TIFF "II" + 42 + offset 8
+          0x45,0x78,0x69,0x66,0x00,0x00,
+          0x49,0x49,0x2a,0x00,0x08,0x00,0x00,0x00,
+          // IFD0: 4 записи (Make, Model, DateTime, GPSIFD)
+          0x04,0x00,
+          0x0f,0x01,0x02,0x00,0x06,0x00,0x00,0x00,0x3e,0x00,0x00,0x00, // Make -> "Apple\0"
+          0x10,0x01,0x02,0x00,0x0a,0x00,0x00,0x00,0x44,0x00,0x00,0x00, // Model -> "iPhone 16\0"
+          0x32,0x01,0x02,0x00,0x14,0x00,0x00,0x00,0x4e,0x00,0x00,0x00, // DateTime
+          0x25,0x88,0x04,0x00,0x01,0x00,0x00,0x00,0x62,0x00,0x00,0x00, // GPS IFD pointer
+          0x00,0x00,0x00,0x00, // next IFD = 0
+          // Make (0x3e): "Apple\0"
+          0x41,0x70,0x70,0x6c,0x65,0x00,
+          // Model (0x44): "iPhone 16\0"
+          0x69,0x50,0x68,0x6f,0x6e,0x65,0x20,0x31,0x36,0x00,
+          // DateTime (0x4e): "2026:12:21 14:35:00\0"
+          0x32,0x30,0x32,0x36,0x3a,0x31,0x32,0x3a,0x32,0x31,0x20,0x31,0x34,0x3a,0x33,0x35,0x3a,0x30,0x30,0x00,
+          // GPS IFD (0x62): 4 записи (N, Lat, E, Lon)
+          0x04,0x00,
+          0x01,0x00,0x02,0x00,0x02,0x00,0x00,0x00,0x4e,0x00,0x00,0x00, // 'N'
+          0x02,0x00,0x05,0x00,0x03,0x00,0x00,0x00,0x98,0x00,0x00,0x00, // Lat offset
+          0x03,0x00,0x02,0x00,0x02,0x00,0x00,0x00,0x45,0x00,0x00,0x00, // 'E'
+          0x04,0x00,0x05,0x00,0x03,0x00,0x00,0x00,0xb0,0x00,0x00,0x00, // Lon offset
+          0x00,0x00,0x00,0x00,
+          // Lat (0x98): 50 deg, 27 min, 1 с (~50.450278)
+          0x32,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
+          0x1b,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
+          0x01,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
+          // Lon (0xb0): 30 deg, 31 min, 24 с (~30.523333)
+          0x1e,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
+          0x1f,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
+          0x18,0x00,0x00,0x00,0x01,0x00,0x00,0x00
+        ];
+
+        const segLen = exifData.length + 2;
+        const out = new Uint8Array(jpegBytes.length + 2 + segLen);
+        out[0] = 0xff;
+        out[1] = 0xd8;
+        out[2] = 0xff;
+        out[3] = 0xe1;
+        out[4] = (segLen >> 8) & 0xff;
+        out[5] = segLen & 0xff;
+        out.set(exifData, 6);
+        out.set(jpegBytes.slice(2), 6 + exifData.length);
+
+        return new File([out], "demo-with-gps.jpg", { type: "image/jpeg" });
+      }
+
+      // Очищення через HTML5 Canvas
+      cleanBtn.addEventListener("click", () => {
+        if (!imgPreview.naturalWidth) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = imgPreview.naturalWidth;
+        canvas.height = imgPreview.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(imgPreview, 0, 0);
+
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast("Не вдалося сформувати очищене фото");
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          const base = currentFileName.replace(/\.[^/.]+$/, "");
+          const cleanName = `${base}-clean.jpg`;
+          a.href = url;
+          a.download = cleanName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+          cleanedCount++;
+          cleanResult.textContent = `[OK] Фото очищено та завантажено як "${cleanName}" (${formatBytes(blob.size)}). Усі EXIF/GPS-дані видалено.`;
+          cleanResult.classList.remove("hidden");
+          showToast("[OK] Чисту копію завантажено");
+        }, "image/jpeg", 0.92);
+      });
+
+      // Events
+      pickBtn.addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
+      demoBtn.addEventListener("click", (e) => { e.stopPropagation(); processFile(buildDemoJpegWithExif()); });
+      dropzone.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) processFile(e.target.files[0]);
+      });
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          processFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      clearBtn.addEventListener("click", () => {
+        resultLayout.classList.add("hidden");
+        fileInput.value = "";
+        cleanResult.classList.add("hidden");
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { cleaned: cleanedCount });
+        }
+        showToast("[OK] Вправу #07 відмічено як пройдену у BritvaSec Lab");
+      });
+    })();
+  </script>
+</body>
+</html>
