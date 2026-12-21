@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #04: Калькулятор злому пароля - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 24px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 760px; font-size: 0.94rem; }
+
+    .input-panel { margin-bottom: 20px; }
+    .pwd-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .pwd-input {
+      flex: 1 1 280px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      outline: none;
+    }
+    .pwd-input:focus { border-color: var(--accent); }
+
+    .trust-note {
+      font-size: 0.8rem;
+      color: var(--warn);
+      margin-bottom: 14px;
+    }
+
+    .presets-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+    .presets-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .preset-btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    .calc-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .scenario-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+    .scenario-card {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+    }
+    .scenario-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+    .scenario-name { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+    .scenario-time { font-family: var(--font-mono); font-size: 1.05rem; font-weight: 700; }
+    .scenario-meta { font-size: 0.78rem; color: var(--text-muted); }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .metric-box {
+      padding: 12px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .metric-label { font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px; }
+    .metric-val { font-family: var(--font-mono); font-size: 1.45rem; font-weight: 700; }
+    .metric-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+
+    .pattern-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+    .pattern-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+    }
+    .pattern-card.sev-warn { border-left-color: var(--warn); }
+    .pattern-card.sev-info { border-left-color: var(--info); }
+    .pattern-card.sev-ok { border-left-color: var(--accent); }
+    .pattern-title { font-size: 0.86rem; font-weight: 600; margin-bottom: 3px; }
+    .pattern-body { font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; }
+
+    .charset-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .cs-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg);
+    }
+    .cs-pill.on {
+      color: var(--accent);
+      border-color: rgba(0, 229, 160, 0.35);
+      background: var(--accent-dim);
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .calc-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - жоден символ не залишає твій ПК
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l1">ВПРАВА #04 - Рівень 1: База</span>
+      </div>
+      <h1>Калькулятор злому пароля</h1>
+      <p>
+        Перевір, скільки реально протримається пароль під атакою. На відміну від простих лічильників, цей інструмент шукає
+        популярні слова, клавіатурні ряди, роки та заміни типу <code>@</code> замість <code>a</code> - бо програми для злому (Hashcat) перевіряють їх у першу секунду.
+      </p>
+    </header>
+
+    <section class="panel input-panel">
+      <div class="pwd-row">
+        <input
+          type="text"
+          id="pwdInput"
+          class="pwd-input"
+          placeholder="Введи тестовий пароль або обери приклад нижче..."
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button type="button" class="btn" id="toggleVisBtn">Сховати</button>
+        <button type="button" class="btn" id="clearBtn">Очистити</button>
+      </div>
+      <div class="trust-note">
+        Правило кібергігієни: навіть на локальних сайтах не вводь свій справжній пароль від банку чи пошти - тестуй схожу за структурою конструкцію.
+      </div>
+      <div class="presets-label">Типові конструкції для порівняння:</div>
+      <div class="presets-row" id="presetsRow"></div>
+    </section>
+
+    <div class="calc-layout">
+      <main style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;">
+            <h2 style="font-size: 1rem;">Орієнтовний час підбору (у середньому, 50% простору)</h2>
+            <span id="verdictBadge" class="badge badge-l1">-</span>
+          </div>
+          <div class="scenario-list" id="scenarioList"></div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.96rem; margin-bottom: 4px;">Знайдені слабкі патерни та зауваження</h2>
+          <div class="pattern-list" id="patternList"></div>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">Реальна ентропія</div>
+              <div class="metric-val" id="realBits">0 біт</div>
+              <div class="metric-sub" id="realSub">з урахуванням патернів</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Наївна оцінка</div>
+              <div class="metric-val" id="naiveBits" style="color: var(--text-muted);">0 біт</div>
+              <div class="metric-sub">якби символи були випадкові</div>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div class="progress-fill" id="strengthFill"></div>
+          </div>
+
+          <div id="deltaNote" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 10px;"></div>
+
+          <div class="charset-pills" id="charsetPills"></div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.95rem; margin-bottom: 8px;">Чому різниця між 3-м і 4-м сценарієм у мільйони разів?</h2>
+          <p style="font-size: 0.83rem; color: var(--text-muted); line-height: 1.5;">
+            Якщо сервіс зберігає хеші паролів правильно (через повільні <strong>Argon2id</strong> чи <strong>bcrypt</strong>), навіть дорога GPU-ферма перебирає тисячі варіантів на секунду.
+            Якщо ж база злита зі старого сайту, де паролі лежали в <strong>MD5</strong> або <strong>NTLM</strong>, та сама ферма перебирає сотні мільярдів паролів щосекунди.
+            Оскільки ти ніколи не знаєш, як сайт зберігає твій пароль - завжди орієнтуйся на найгірший сценарій.
+          </p>
+        </section>
+
+        <section class="panel">
+          <div style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 10px;">
+            Протестовано варіантів: <strong id="testedCount" style="color: var(--text); font-family: var(--font-mono);">0</strong>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "04-crack-time";
+
+      const PRESETS = [
+        { label: "12345678", val: "12345678" },
+        { label: "Qwerty2026!", val: "Qwerty2026!" },
+        { label: "P@ssw0rd123", val: "P@ssw0rd123" },
+        { label: "Ukraine1991", val: "Ukraine1991" },
+        { label: "Фраза (5 слів)", val: "Viter-Skelia-Kompas-Misto-74" },
+        { label: "Випадковий 16 симв.", val: "mK9#vP2$xL7!qR4@" }
+      ];
+
+      const COMMON_WORDS = [
+        "password", "qwerty", "admin", "welcome", "letmein", "dragon", "monkey",
+        "football", "iloveyou", "master", "shadow", "sunshine", "princess", "login",
+        "secret", "batman", "superman", "matrix", "killer", "hacker", "cyber",
+        "ukraine", "ukraina", "kyiv", "kiev", "lviv", "dnipro", "odesa", "kharkiv",
+        "parol", "pryvit", "privet", "lubov", "kotyk", "zayka", "sonce", "kozak",
+        "slava", "volya", "dynamo", "shakhtar", "borshch", "samsung", "iphone", "google"
+      ];
+
+      const KEYBOARD_ROWS = [
+        "qwertyuiop", "asdfghjkl", "zxcvbnm",
+        "1234567890", "qazwsxedc", "1qaz2wsx",
+        "йцукенгшщзхї", "фівапролджє", "ячсмитьбю"
+      ];
+
+      const SCENARIOS = [
+        {
+          name: "1. Онлайн-атака на сайт (з Rate Limit)",
+          meta: "100 спроб/сек - підбір напряму через форму входу",
+          rate: 100
+        },
+        {
+          name: "2. Офлайн-злом повільного хешу (bcrypt / Argon2)",
+          meta: "10 000 хешів/сек - злита база нормально захищеного сервісу",
+          rate: 1e4
+        },
+        {
+          name: "3. Одна топова відеокарта (швидкий хеш SHA-1 / MD5)",
+          meta: "10 млрд хешів/сек - локальний перебір у Hashcat",
+          rate: 1e10
+        },
+        {
+          name: "4. GPU-ферма зловмисників (NTLM / швидкий хеш)",
+          meta: "1 трлн хешів/сек - кластер із 8-12 топових відеокарт",
+          rate: 1e12
+        }
+      ];
+
+      const pwdInput = document.getElementById("pwdInput");
+      const toggleVisBtn = document.getElementById("toggleVisBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const presetsRow = document.getElementById("presetsRow");
+      const scenarioList = document.getElementById("scenarioList");
+      const patternList = document.getElementById("patternList");
+      const verdictBadge = document.getElementById("verdictBadge");
+      const realBitsEl = document.getElementById("realBits");
+      const naiveBitsEl = document.getElementById("naiveBits");
+      const strengthFill = document.getElementById("strengthFill");
+      const deltaNote = document.getElementById("deltaNote");
+      const charsetPills = document.getElementById("charsetPills");
+      const testedCountEl = document.getElementById("testedCount");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let testedCount = 0;
+      let isMasked = false;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3000);
+      }
+
+      function normalizeLeet(str, oneAsL) {
+        const map = {
+          "@": "a", "4": "a", "0": "o", "3": "e",
+          "1": oneAsL ? "l" : "i", "!": "i",
+          "$": "s", "5": "s", "7": "t", "+": "t", "8": "b"
+        };
+        return str.toLowerCase().split("").map((ch) => map[ch] || ch).join("");
+      }
+
+      function markMask(mask, start, len) {
+        for (let i = start; i < start + len && i < mask.length; i++) {
+          mask[i] = true;
+        }
+      }
+
+      function findKeyboardWalks(lower) {
+        const found = [];
+        for (const row of KEYBOARD_ROWS) {
+          const rev = row.split("").reverse().join("");
+          for (const seq of [row, rev]) {
+            for (let len = Math.min(lower.length, seq.length); len >= 4; len--) {
+              for (let i = 0; i <= seq.length - len; i++) {
+                const sub = seq.slice(i, i + len);
+                const idx = lower.indexOf(sub);
+                if (idx !== -1 && !found.some((f) => idx >= f.start && idx + len <= f.start + f.len)) {
+                  found.push({ text: sub, start: idx, len });
+                }
+              }
+            }
+          }
+        }
+        return found;
+      }
+
+      function findAlphaDigitSeq(lower) {
+        const found = [];
+        let runStart = 0;
+        let dir = 0;
+        for (let i = 1; i <= lower.length; i++) {
+          const prev = lower.charCodeAt(i - 1);
+          const curr = i < lower.length ? lower.charCodeAt(i) : -999;
+          const diff = curr - prev;
+          const isAlnum = /[a-z0-9]/.test(lower[i - 1]) && i < lower.length && /[a-z0-9]/.test(lower[i]);
+
+          if (isAlnum && (diff === 1 || diff === -1) && (dir === 0 || dir === diff)) {
+            dir = diff;
+          } else {
+            const len = i - runStart;
+            if (len >= 4) {
+              found.push({ text: lower.slice(runStart, i), start: runStart, len });
+            }
+            runStart = i - 1;
+            dir = (isAlnum && (diff === 1 || diff === -1)) ? diff : 0;
+            if (dir === 0) runStart = i;
+          }
+        }
+        return found;
+      }
+
+      function analyzePassword(pwd) {
+        if (!pwd) {
+          return { empty: true };
+        }
+
+        const hasLower = /[a-z]/.test(pwd);
+        const hasUpper = /[A-Z]/.test(pwd);
+        const hasDigits = /[0-9]/.test(pwd);
+        const hasCyr = /[а-яА-ЯіїєґІЇЄҐ]/.test(pwd);
+        const hasSym = /[^a-zA-Z0-9а-яА-ЯіїєґІЇЄҐ]/.test(pwd);
+
+        let naivePool = 0;
+        if (hasLower) naivePool += 26;
+        if (hasUpper) naivePool += 26;
+        if (hasDigits) naivePool += 10;
+        if (hasCyr) naivePool += 66;
+        if (hasSym) naivePool += 32;
+        if (naivePool === 0) naivePool = 26;
+
+        const naiveEntropy = pwd.length * Math.log2(naivePool);
+        const covered = new Array(pwd.length).fill(false);
+        const findings = [];
+        let patternBits = 0;
+
+        const lower = pwd.toLowerCase();
+        const leetI = normalizeLeet(pwd, false);
+        const leetL = normalizeLeet(pwd, true);
+
+        // 1. Словникові слова (включно з l33tspeak)
+        const matchedWords = [];
+        for (const word of COMMON_WORDS) {
+          let idx = lower.indexOf(word);
+          let viaLeet = false;
+          if (idx === -1) {
+            idx = leetI.indexOf(word);
+            if (idx === -1) idx = leetL.indexOf(word);
+            if (idx !== -1) viaLeet = true;
+          }
+          if (idx !== -1 && !matchedWords.some((w) => idx >= w.start && idx + word.length <= w.start + w.len)) {
+            matchedWords.push({ word, start: idx, len: word.length, viaLeet });
+          }
+        }
+
+        matchedWords.forEach((m) => {
+          markMask(covered, m.start, m.len);
+          patternBits += m.viaLeet ? 14 : 11;
+          findings.push({
+            severity: "danger",
+            title: m.viaLeet
+              ? `Словникове слово з l33tspeak-підміною («${m.word}»)`
+              : `Популярне словникове слово («${m.word}»)`,
+            body: m.viaLeet
+              ? "Заміна літер на @, 0, 3, 1 чи $ не рятує - правила Hashcat (best64/leetspeak) перебирають ці мутації за частки секунди."
+              : "Такі слова є у перших тисячах рядків словників на кшталт RockYou і перевіряються на старті будь-якої атаки."
+          });
+        });
+
+        // 2. Клавіатурні ряди
+        const walks = findKeyboardWalks(lower);
+        walks.forEach((w) => {
+          const uncoveredInWalk = covered.slice(w.start, w.start + w.len).filter((c) => !c).length;
+          if (uncoveredInWalk >= 3) {
+            markMask(covered, w.start, w.len);
+            patternBits += 8 + Math.max(0, w.len - 4);
+            findings.push({
+              severity: "danger",
+              title: `Клавіатурний ряд («${w.text}»)`,
+              body: "Послідовність сусідніх клавіш на клавіатурі - один із найслабших патернів, який ламається миттєво."
+            });
+          }
+        });
+
+        // 3. Послідовності символів (1234, abcd)
+        const seqs = findAlphaDigitSeq(lower);
+        seqs.forEach((s) => {
+          const uncoveredInSeq = covered.slice(s.start, s.start + s.len).filter((c) => !c).length;
+          if (uncoveredInSeq >= 3) {
+            markMask(covered, s.start, s.len);
+            patternBits += 7;
+            findings.push({
+              severity: "danger",
+              title: `Лінійна послідовність («${s.text}»)`,
+              body: "Послідовні цифри або літери не додають реальної випадковості - це шаблон на кілька біт."
+            });
+          }
+        });
+
+        // 4. Роки (1940-2035)
+        const yearRegex = /(19[4-9]\d|20[0-3]\d)/g;
+        let ym;
+        while ((ym = yearRegex.exec(pwd)) !== null) {
+          const uncoveredInYear = covered.slice(ym.index, ym.index + 4).filter((c) => !c).length;
+          if (uncoveredInYear >= 3) {
+            markMask(covered, ym.index, 4);
+            patternBits += 7;
+            findings.push({
+              severity: "warn",
+              title: `Схоже на рік («${ym[0]}»)`,
+              body: "Додавання року народження чи поточного року додає лише ~7 біт (близько 100 варіантів) замість очікуваних 13+."
+            });
+          }
+        }
+
+        // 5. Повтори однакових символів (aaa, 1111)
+        const repRegex = /(.)\1{2,}/g;
+        let rm;
+        while ((rm = repRegex.exec(pwd)) !== null) {
+          const uncoveredInRep = covered.slice(rm.index, rm.index + rm[0].length).filter((c) => !c).length;
+          if (uncoveredInRep >= 2) {
+            markMask(covered, rm.index, rm[0].length);
+            patternBits += 6;
+            findings.push({
+              severity: "warn",
+              title: `Повтор одного символу («${rm[0]}»)`,
+              body: "Кілька однакових символів поспіль майже не збільшують складність перебору."
+            });
+          }
+        }
+
+        // 6. Типова пастка корпоративних політик (Велика на початку + символ/цифри в кінці)
+        const predictableShape = /^[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ@031$]+[\d!@#$%^&*.?]{1,5}$/.test(pwd);
+        if (predictableShape && findings.length > 0) {
+          findings.push({
+            severity: "warn",
+            title: "Шаблон «Велика літера на початку + цифри/символ у кінці»",
+            body: "Це класичний побічний ефект застарілих вимог до паролів. Програми підбору перевіряють цю маску серед перших."
+          });
+        }
+
+        // 7. Перевірка на структуру парольної фрази (Diceware)
+        const wordTokens = pwd.split(/[-_.\s]+/).filter((t) => /^[a-zA-Zа-яА-ЯіїєґІЇЄҐ]{3,}$/.test(t));
+        const isPassphraseLike = wordTokens.length >= 4 && findings.length === 0;
+
+        let effectiveEntropy = 0;
+
+        if (isPassphraseLike) {
+          // Чесна оцінка для парольної фрази з 4+ слів (~11.5 біт на слово + бонус за цифри)
+          const extraDigits = (pwd.match(/\d/g) || []).length;
+          effectiveEntropy = Math.min(naiveEntropy, wordTokens.length * 11.5 + extraDigits * 3.32);
+          findings.push({
+            severity: "info",
+            title: `Схоже на парольну фразу (${wordTokens.length} слів)`,
+            body: "Для слів реальна ентропія рахується по розміру словника (~10-13 біт на слово), а не по кожній літері окремо. Головне - щоб слова були справді випадковими, а не рядком із пісні."
+          });
+        } else {
+          // Оцінюємо залишкові (непокриті патернами) символи
+          const uncoveredChars = pwd.split("").filter((_, idx) => !covered[idx]);
+          let remPool = 0;
+          const remStr = uncoveredChars.join("");
+          const onlySingleLeadUpper = hasUpper && /^[A-Z]/.test(pwd) && !/[A-Z]/.test(pwd.slice(1));
+          const onlySingleEndSym = hasSym && /[^a-zA-Z0-9]$/.test(pwd) && !/[^a-zA-Z0-9]/.test(pwd.slice(0, -1));
+
+          if (/[a-z]/.test(remStr)) remPool += 26;
+          if (/[A-Z]/.test(remStr) && !onlySingleLeadUpper) remPool += 26;
+          if (/[0-9]/.test(remStr)) remPool += 10;
+          if (/[а-яА-ЯіїєґІЇЄҐ]/.test(remStr)) remPool += 33;
+          if (/[^a-zA-Z0-9а-яА-ЯіїєґІЇЄҐ]/.test(remStr) && !onlySingleEndSym) remPool += 32;
+          if (remPool === 0 && uncoveredChars.length > 0) remPool = 10;
+
+          let remBits = uncoveredChars.length > 0 ? uncoveredChars.length * Math.log2(remPool) : 0;
+          if (onlySingleLeadUpper) remBits += 1.5;
+          if (onlySingleEndSym) remBits += 4.5;
+
+          effectiveEntropy = patternBits + remBits;
+          // Не може перевищувати наївну оцінку
+          effectiveEntropy = Math.min(naiveEntropy, effectiveEntropy);
+        }
+
+        if (pwd.length < 10) {
+          findings.push({
+            severity: "danger",
+            title: `Занадто коротка довжина (${pwd.length} симв.)`,
+            body: "Сучасний безпечний мінімум - від 12-14 символів для випадкових паролів. Короткі рядки до 8 символів пробиваються на GPU за секунди чи години."
+          });
+        }
+
+        if (findings.length === 0) {
+          findings.push({
+            severity: "ok",
+            title: "Очевидних слабких патернів не виявлено",
+            body: "Немає словникових слів, клавіатурних рядів, років чи повторів. Якщо цей рядок створено випадковим генератором, його стійкість відповідає математичній оцінці."
+          });
+        }
+
+        return {
+          empty: false,
+          length: pwd.length,
+          naiveEntropy,
+          effectiveEntropy: Math.max(1, effectiveEntropy),
+          findings,
+          charsets: { hasLower, hasUpper, hasDigits, hasSym, hasCyr }
+        };
+      }
+
+      function formatDuration(seconds) {
+        if (seconds < 0.001) return { text: "Миттєво (< 1 мс)", color: "var(--danger)" };
+        if (seconds < 1) return { text: "Менше секунди", color: "var(--danger)" };
+        if (seconds < 60) return { text: `${Math.round(seconds)} сек`, color: "var(--danger)" };
+        const mins = seconds / 60;
+        if (mins < 60) return { text: `${Math.round(mins)} хв`, color: "var(--danger)" };
+        const hours = mins / 60;
+        if (hours < 24) return { text: `${hours.toFixed(1)} год`, color: "var(--danger)" };
+        const days = hours / 24;
+        if (days < 30) return { text: `${Math.round(days)} дн`, color: "var(--warn)" };
+        const months = days / 30.44;
+        if (months < 12) return { text: `${months.toFixed(1)} міс`, color: "var(--warn)" };
+        const years = days / 365.25;
+        if (years < 100) return { text: `${years.toFixed(1)} років`, color: "var(--info)" };
+        if (years < 1e3) return { text: `${Math.round(years)} років`, color: "var(--accent)" };
+        if (years < 1e6) return { text: `${(years / 1e3).toFixed(1)} тис. років`, color: "var(--accent)" };
+        if (years < 1e9) return { text: `${(years / 1e6).toFixed(1)} млн років`, color: "var(--accent)" };
+        if (years < 13.8e9) return { text: `${(years / 1e9).toFixed(1)} млрд років`, color: "var(--accent)" };
+        return { text: "Довше віку Всесвіту (> 13.8 млрд р.)", color: "var(--accent)" };
+      }
+
+      function renderAnalysis(pwd, countAsTest) {
+        const res = analyzePassword(pwd);
+
+        if (res.empty) {
+          realBitsEl.textContent = "0 біт";
+          realBitsEl.style.color = "var(--text-muted)";
+          naiveBitsEl.textContent = "0 біт";
+          strengthFill.style.width = "0%";
+          deltaNote.textContent = "Введи тестовий пароль вище, щоб побачити розбір.";
+          verdictBadge.textContent = "Очікування";
+          verdictBadge.className = "badge badge-l2";
+          scenarioList.innerHTML = "";
+          patternList.innerHTML = "";
+          charsetPills.innerHTML = "";
+          return;
+        }
+
+        if (countAsTest) {
+          testedCount++;
+          testedCountEl.textContent = String(testedCount);
+        }
+
+        const eff = Math.round(res.effectiveEntropy);
+        const naive = Math.round(res.naiveEntropy);
+
+        realBitsEl.textContent = `${eff} біт`;
+        naiveBitsEl.textContent = `${naive} біт`;
+
+        let color = "var(--danger)";
+        let label = "Критично слабкий";
+        let badgeClass = "badge-l4";
+        if (eff >= 36 && eff < 55) {
+          color = "var(--warn)"; label = "Вразливий до GPU"; badgeClass = "badge-l3";
+        } else if (eff >= 55 && eff < 75) {
+          color = "var(--info)"; label = "Прийнятний"; badgeClass = "badge-l2";
+        } else if (eff >= 75) {
+          color = "var(--accent)"; label = "Стійкий"; badgeClass = "badge-l1";
+        }
+
+        realBitsEl.style.color = color;
+        verdictBadge.textContent = label;
+        verdictBadge.className = `badge ${badgeClass}`;
+        strengthFill.style.width = `${Math.min(100, Math.round((eff / 100) * 100))}%`;
+
+        const drop = naive - eff;
+        if (drop >= 10) {
+          deltaNote.textContent = `Увага: через передбачувані патерни реальна стійкість на ${drop} біт нижча за наївну оцінку. Звичайні індикатори назвали б цей пароль "сильним".`;
+          deltaNote.style.color = "var(--warn)";
+        } else {
+          deltaNote.textContent = `Довжина: ${res.length} симв. Суттєвого просідання через слабкі патерни немає.`;
+          deltaNote.style.color = "var(--text-muted)";
+        }
+
+        // Сценарії перебору (середній час = 2^(eff - 1) / rate)
+        const avgGuesses = Math.pow(2, Math.max(0, res.effectiveEntropy - 1));
+        scenarioList.innerHTML = "";
+        SCENARIOS.forEach((sc) => {
+          const secs = avgGuesses / sc.rate;
+          const fmt = formatDuration(secs);
+
+          const card = document.createElement("div");
+          card.className = "scenario-card";
+          card.style.borderLeftColor = fmt.color;
+
+          const top = document.createElement("div");
+          top.className = "scenario-top";
+
+          const name = document.createElement("span");
+          name.className = "scenario-name";
+          name.textContent = sc.name;
+
+          const time = document.createElement("span");
+          time.className = "scenario-time";
+          time.style.color = fmt.color;
+          time.textContent = fmt.text;
+
+          top.appendChild(name);
+          top.appendChild(time);
+
+          const meta = document.createElement("div");
+          meta.className = "scenario-meta";
+          meta.textContent = sc.meta;
+
+          card.appendChild(top);
+          card.appendChild(meta);
+          scenarioList.appendChild(card);
+        });
+
+        // Патерни
+        patternList.innerHTML = "";
+        res.findings.forEach((f) => {
+          const card = document.createElement("div");
+          card.className = `pattern-card sev-${f.severity}`;
+
+          const t = document.createElement("div");
+          t.className = "pattern-title";
+          t.textContent = f.title;
+
+          const b = document.createElement("div");
+          b.className = "pattern-body";
+          b.textContent = f.body;
+
+          card.appendChild(t);
+          card.appendChild(b);
+          patternList.appendChild(card);
+        });
+
+        // Бейджі алфавітів
+        charsetPills.innerHTML = "";
+        const pills = [
+          ["a-z", res.charsets.hasLower],
+          ["A-Z", res.charsets.hasUpper],
+          ["0-9", res.charsets.hasDigits],
+          ["!@#", res.charsets.hasSym],
+          ["Кирилиця", res.charsets.hasCyr]
+        ];
+        pills.forEach(([labelText, active]) => {
+          const span = document.createElement("span");
+          span.className = "cs-pill" + (active ? " on" : "");
+          span.textContent = (active ? "[+] " : "[-] ") + labelText;
+          charsetPills.appendChild(span);
+        });
+      }
+
+      // Пресети
+      PRESETS.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-btn";
+        btn.textContent = p.label;
+        btn.addEventListener("click", () => {
+          pwdInput.value = p.val;
+          renderAnalysis(p.val, true);
+        });
+        presetsRow.appendChild(btn);
+      });
+
+      let typingTimer = null;
+      pwdInput.addEventListener("input", () => {
+        renderAnalysis(pwdInput.value, false);
+        clearTimeout(typingTimer);
+        if (pwdInput.value.trim()) {
+          typingTimer = setTimeout(() => {
+            testedCount++;
+            testedCountEl.textContent = String(testedCount);
+          }, 900);
+        }
+      });
+
+      toggleVisBtn.addEventListener("click", () => {
+        isMasked = !isMasked;
+        pwdInput.type = isMasked ? "password" : "text";
+        toggleVisBtn.textContent = isMasked ? "Показати" : "Сховати";
+      });
+
+      clearBtn.addEventListener("click", () => {
+        pwdInput.value = "";
+        renderAnalysis("", false);
+        pwdInput.focus();
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { tested: testedCount });
+        }
+        showToast("[OK] Вправу #04 відмічено як пройдену у BritvaSec Lab");
+      });
+
+      // Стартовий показовий кейс - ілюзія "складного" пароля
+      pwdInput.value = PRESETS[1].val;
+      renderAnalysis(PRESETS[1].val, true);
+    })();
+  </script>
+</body>
+</html>
