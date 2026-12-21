@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #12: OSINT-детектив за 3 хвилини - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .top-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+    }
+
+    .hud-stats strong { color: var(--accent); }
+    .hud-warn { color: var(--warn) !important; }
+
+    .osint-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Profile Card */
+    .profile-window {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .profile-head {
+      padding: 16px 18px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .avatar-circle {
+      width: 52px;
+      height: 52px;
+      min-width: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1d4ed8, #00e5a0);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #06130e;
+    }
+
+    .profile-name { font-size: 1.05rem; font-weight: 700; }
+    .profile-handle { font-family: var(--font-mono); font-size: 0.8rem; color: var(--info); }
+    .profile-bio { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }
+
+    .profile-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .p-tab {
+      flex: 1;
+      padding: 10px 12px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .p-tab:hover { color: var(--text); background: var(--bg-hover); }
+    .p-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .feed-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .post-card {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .post-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .post-text {
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: var(--text);
+      white-space: pre-line;
+    }
+
+    .mock-photo {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #0a0f18;
+      border: 1px dashed var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .mock-photo-tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--info);
+      margin-bottom: 6px;
+    }
+
+    .mock-photo-detail { color: var(--text); line-height: 1.45; }
+
+    /* Dossier */
+    .dossier-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .target-card {
+      padding: 13px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease;
+    }
+
+    .target-card.solved {
+      border-color: rgba(0, 229, 160, 0.5);
+      background: rgba(0, 229, 160, 0.05);
+    }
+
+    .target-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .target-title { font-size: 0.88rem; font-weight: 600; }
+    .hint-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .hint-btn:hover { color: var(--info); border-color: var(--info); }
+
+    .hint-text {
+      font-size: 0.77rem;
+      color: var(--info);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .ch-btn {
+      padding: 8px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      text-align: left;
+      cursor: pointer;
+      word-break: break-word;
+      transition: all 0.15s ease;
+    }
+
+    .ch-btn:hover { border-color: var(--accent); }
+    .ch-btn.wrong { border-color: var(--danger); color: var(--danger); background: rgba(251, 113, 133, 0.1); }
+    .ch-btn.correct { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); font-weight: 700; }
+    .ch-btn:disabled { cursor: default; }
+
+    .solved-note {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Exploit Preview */
+    .exploit-box {
+      padding: 12px;
+      border-radius: 8px;
+      background: #080c12;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.55;
+      color: var(--warn);
+      white-space: pre-wrap;
+      margin-top: 8px;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 920px) {
+      .osint-layout { grid-template-columns: 1fr; }
+      .choice-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Вигаданий профіль - 100% локально у браузері
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l3">ВПРАВА #12 - Рівень 3: Механіки</span>
+      </div>
+      <h1>OSINT-детектив за 3 хвилини</h1>
+      <p>
+        Зловмисникам не потрібні складні експлойти, якщо людина сама викладає ключі від своїх акаунтів у соцмережі.
+        Вивчи відкритий профіль вигаданого Максима (усі 3 вкладки!), збери 5 фактів у досьє праворуч і подивись, який готовий набір для зламу з цього вийде.
+      </p>
+    </header>
+
+    <section class="top-hud">
+      <div class="hud-stats">
+        <span>Таймер: <strong id="timerVal">00:00</strong> / 03:00</span>
+        <span>Досьє: <strong id="solvedVal">0 / 5</strong></span>
+        <span>Хибних спроб: <strong id="mistakesVal" style="color: var(--text-muted);">0</strong></span>
+      </div>
+      <button type="button" class="btn" id="resetBtn" style="padding: 6px 12px; font-size: 0.8rem;">
+        Почати заново
+      </button>
+    </section>
+
+    <div class="osint-layout">
+      <main class="profile-window">
+        <div class="profile-head">
+          <div class="avatar-circle">МК</div>
+          <div>
+            <div class="profile-name">Максим Коваленко</div>
+            <div class="profile-handle">@maks_koval_94 - Відкритий профіль</div>
+            <div class="profile-bio">Живу в Києві. Люблю гори, каву і тестувати все, що ламається.</div>
+          </div>
+        </div>
+
+        <div class="profile-tabs" role="tablist">
+          <button type="button" class="p-tab active" data-tab="posts">Пости (4)</button>
+          <button type="button" class="p-tab" data-tab="comments">Коментарі (3)</button>
+          <button type="button" class="p-tab" data-tab="other">Інші сліди (2)</button>
+        </div>
+
+        <div class="feed-body" id="feedBody"></div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h2 style="font-size: 1rem;">Досьє зловмисника</h2>
+            <span id="dossierStatus" class="badge badge-l3">У процесі</span>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="dossierBar"></div>
+          </div>
+
+          <div class="dossier-list" id="dossierList"></div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Що з цього збере зловмисник</h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">
+            Блок автоматично наповнюється по мірі розкриття фактів у досьє:
+          </p>
+          <div class="exploit-box" id="exploitPreview">Очікування перших зачіпок із профілю...</div>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "12-osint";
+
+      const FEED_DATA = {
+        posts: [
+          {
+            source: "Instagram - 14 травня 2026",
+            loc: "Київ, Оболонь",
+            text: "Ну ось і розміняв 32! Найкращий подарунок сьогодні - зранку виспатись, поки Рекс не приніс повідець прямо в ліжко. Дякую всім за привітання!",
+            photoTag: "ФОТО: Торт і золотистий ретривер",
+            photoDetail: "На торті свічки «32», поруч пес із металевим жетоном на нашийнику: «REKS»."
+          },
+          {
+            source: "LinkedIn / Instagram Stories - 3 вересня 2026",
+            loc: "БЦ Gulliver, Київ",
+            text: "Новий етап! Вже місяць як Senior QA у команді. Вранці без подвійного еспресо баги не шукаються.",
+            photoTag: "ФОТО: Робочий стіл із кавою",
+            photoDetail: "На столі лежить корпоративний бейдж «CloudPulse Systems - Maksym Kovalenko» і стікер на моніторі: «Jira VPN -> corp.cloudpulse.ua»."
+          },
+          {
+            source: "Facebook - 18 грудня 2026",
+            loc: "Аеропорт Варшава (WAW)",
+            text: "Нарешті відпустка! Летимо на 10 днів у Барселону, повернусь аж 28 грудня. Телефон у роумінгу буду майже не брати, робочу пошту закрив.",
+            photoTag: "ФОТО: Два посадкові талони і паспорт",
+            photoDetail: "Рейс WAW -> BCN. Половину номера паспорта прикрито пальцем, але штрихкод PDF417 на талоні повністю відкритий."
+          },
+          {
+            source: "Facebook - 22 жовтня 2025",
+            loc: "Черкаси",
+            text: "Заїхав на вихідні в рідне місто. Пройшовся повз свою стару гімназію №9 - навіть паркан той самий, що в 2011-му на випускному.",
+            photoTag: "ФОТО: Будівля школи восени",
+            photoDetail: "Геотег на фото: м. Черкаси."
+          }
+        ],
+        comments: [
+          {
+            source: "Коментар під постом про відпустку - 18 грудня 2026",
+            loc: "Олена Ткаченко -> Максим Коваленко",
+            text: "«Сину, гарного польоту! Не хвилюйся, я завтра заїду на Оболонь полити квіти й погодувати Рекса. І передай привіт від дідуся!»\nВідповідь Максима: «Дякую, мам! Ключі як завжди залишив у консьєржа в 2-му під'їзді.»"
+          },
+          {
+            source: "Коментар у робочому чаті/пості - 11 листопада 2026",
+            loc: "Ігор Савченко (CTO) -> Максим Коваленко",
+            text: "«Максе, скинь фінальний звіт по релізу мені на i.savchenko@cloudpulse.ua, щоб я до вечора погодив.»"
+          },
+          {
+            source: "Коментар під старим постом про авто - 4 липня 2024",
+            loc: "Максим Коваленко",
+            text: "«Та ладно, моя перша машина була стара Skoda Octavia, але досі з теплотою згадую!»"
+          }
+        ],
+        other: [
+          {
+            source: "Форум автолюбителів (архів 2019 року)",
+            loc: "Нік: maks_koval_94",
+            text: "«Шукаю нормальне СТО в Києві. Якщо що, пишіть на пошту maks.koval1994@ukr.net, я тут рідко буваю.»"
+          },
+          {
+            source: "Публічний GitHub-профіль (github.com/maks_koval_94)",
+            loc: "Останній коміт: 10 грудня 2026",
+            text: "У файлі конфігу тестового репозиторію випадково засвічено корпоративний email автора коміту: m.kovalenko@cloudpulse.ua."
+          }
+        ]
+      };
+
+      const TARGETS = [
+        {
+          id: "dob",
+          title: "1. Повна дата народження",
+          hint: "Подивись перший пост за 14 травня 2026 року і відніми вік на торті.",
+          options: ["14.05.1992", "14.05.1994", "18.12.1994", "22.10.1995"],
+          answer: "14.05.1994",
+          why: "14 травня 2026 йому виповнилося 32 -> рік народження 1994 (це ж підтверджує нік @maks_koval_94). Дата народження часто використовується банками для ідентифікації та в паролях."
+        },
+        {
+          id: "pet",
+          title: "2. Секретне питання: кличка улюбленця",
+          hint: "Перший пост (день народження) та коментар мами.",
+          options: ["Барні", "Чарлі", "Рекс", "Джек"],
+          answer: "Рекс",
+          why: "Кличка собаки + рік народження (Reks1994!) - один із найпопулярніших парольних шаблонів у світі та стандартне секретне питання для скидання доступу."
+        },
+        {
+          id: "corp_email",
+          title: "3. Робоча пошта для spear-phishing",
+          hint: "Звір компанію на бейджі, формат пошти CTO у коментарях або вкладку «Інші сліди».",
+          options: [
+            "maks.koval1994@ukr.net",
+            "m.kovalenko@cloudpulse.ua",
+            "maksym@gulliver.ua",
+            "kovalenko@novapay.ua"
+          ],
+          answer: "m.kovalenko@cloudpulse.ua",
+          why: "Бейдж на фото показав компанію CloudPulse Systems, коментар CTO дав шаблон пошти, а GitHub підтвердив точну адресу. Ідеальна база для підробного листа від імені CTO Ігоря Савченка."
+        },
+        {
+          id: "mom",
+          title: "4. Можливе дівоче прізвище матері / рідне місто",
+          hint: "Пост за жовтень 2025 + ім'я авторки першого коментаря під постом про відпустку.",
+          options: [
+            "Савченко / Київ",
+            "Ткаченко / Черкаси",
+            "Коваленко / Полтава",
+            "Мельник / Львів"
+          ],
+          answer: "Ткаченко / Черкаси",
+          why: "Мама підписана як Олена Ткаченко (інше прізвище - високий шанс, що дівоче), а пост про гімназію №9 чітко назвав Черкаси. Цього вистачає для проходження «перевірки особи» у вішингу."
+        },
+        {
+          id: "window",
+          title: "5. Найкраще вікно для атаки (і фізичний ризик)",
+          hint: "Пост про відпустку + відповідь Максима у коментарях.",
+          options: [
+            "Поки він у офісі в БЦ Gulliver",
+            "18-28 грудня (у роумінгу в Барселоні + ключі в консьєржа)",
+            "На день народження 14 травня",
+            "У вихідні в Черкасах"
+          ],
+          answer: "18-28 грудня (у роумінгу в Барселоні + ключі в консьєржа)",
+          why: "Поки жертва у відпустці з вимкненою робочою поштою, шахрай може атакувати колег від її імені або скористатися повільною реакцією на сповіщення банку. А фраза про ключі в консьєржа - пряме наведення для квартирних крадіїв."
+        }
+      ];
+
+      // DOM
+      const timerValEl = document.getElementById("timerVal");
+      const solvedValEl = document.getElementById("solvedVal");
+      const mistakesValEl = document.getElementById("mistakesVal");
+      const resetBtn = document.getElementById("resetBtn");
+      const feedBodyEl = document.getElementById("feedBody");
+      const tabBtns = document.querySelectorAll(".p-tab");
+      const dossierStatusEl = document.getElementById("dossierStatus");
+      const dossierBarEl = document.getElementById("dossierBar");
+      const dossierListEl = document.getElementById("dossierList");
+      const exploitPreviewEl = document.getElementById("exploitPreview");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      let activeTab = "posts";
+      let solvedMap = {};
+      let mistakes = 0;
+      let elapsedSec = 0;
+      let timerHandle = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3200);
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      function stopTimer() {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        elapsedSec = 0;
+        timerValEl.textContent = "00:00";
+        timerValEl.classList.remove("hud-warn");
+        timerHandle = setInterval(() => {
+          elapsedSec++;
+          timerValEl.textContent = formatTime(elapsedSec);
+          if (elapsedSec > 180) timerValEl.classList.add("hud-warn");
+        }, 1000);
+      }
+
+      function renderFeed() {
+        feedBodyEl.innerHTML = "";
+        const items = FEED_DATA[activeTab] || [];
+
+        items.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "post-card";
+
+          const meta = document.createElement("div");
+          meta.className = "post-meta";
+          const src = document.createElement("span");
+          src.textContent = item.source;
+          const loc = document.createElement("span");
+          loc.textContent = item.loc;
+          meta.appendChild(src);
+          meta.appendChild(loc);
+
+          const text = document.createElement("div");
+          text.className = "post-text";
+          text.textContent = item.text;
+
+          card.appendChild(meta);
+          card.appendChild(text);
+
+          if (item.photoTag) {
+            const photo = document.createElement("div");
+            photo.className = "mock-photo";
+            const tag = document.createElement("div");
+            tag.className = "mock-photo-tag";
+            tag.textContent = item.photoTag;
+            const detail = document.createElement("div");
+            detail.className = "mock-photo-detail";
+            detail.textContent = item.photoDetail;
+            photo.appendChild(tag);
+            photo.appendChild(detail);
+            card.appendChild(photo);
+          }
+
+          feedBodyEl.appendChild(card);
+        });
+      }
+
+      function updateExploitPreview() {
+        const count = Object.keys(solvedMap).length;
+        if (count === 0) {
+          exploitPreviewEl.textContent = "Очікування перших зачіпок із профілю...";
+          return;
+        }
+
+        const lines = [];
+        lines.push("# Згенерований профіль цілі (OSINT)");
+
+        if (solvedMap.dob || solvedMap.pet) {
+          const pwds = [];
+          if (solvedMap.pet && solvedMap.dob) {
+            pwds.push("Reks1994!", "reks1405", "Maks1994_Reks", "Reks_94");
+          } else if (solvedMap.dob) {
+            pwds.push("Maks1994!", "Koval140594", "14051994");
+          } else {
+            pwds.push("Reks2026!", "Reks123", "my_reks");
+          }
+          if (solvedMap.mom) pwds.push("Cherkasy1994", "Tkachenko94");
+          lines.push("Цільовий словник паролів: " + pwds.join(", "));
+        }
+
+        if (solvedMap.corp_email) {
+          lines.push("Вектор email: лист на m.kovalenko@cloudpulse.ua від підробленого CTO (i.savchenko@cloudpulse-hr.xyz) з фейковим входом у corp.cloudpulse.ua.");
+        }
+
+        if (solvedMap.mom) {
+          lines.push("Легенда вішингу: знання рідного міста (Черкаси), гімназії №9 та імені матері (Олена Ткаченко) для миттєвої довіри.");
+        }
+
+        if (solvedMap.window) {
+          lines.push("Таймінг атаки: 18-28 грудня, поки Максим у Барселоні з вимкненою робочою поштою. Фізичний ризик: квартира на Оболоні порожня.");
+        }
+
+        if (count === TARGETS.length) {
+          lines.push("");
+          lines.push("[!] Висновок: усі 5 елементів зібрано з ВІДКРИТИХ постів без жодного технічного зламу.");
+        }
+
+        exploitPreviewEl.textContent = lines.join("\n");
+      }
+
+      function renderDossier() {
+        dossierListEl.innerHTML = "";
+        const solvedCount = Object.keys(solvedMap).length;
+
+        solvedValEl.textContent = `${solvedCount} / ${TARGETS.length}`;
+        mistakesValEl.textContent = String(mistakes);
+        dossierBarEl.style.width = `${Math.round((solvedCount / TARGETS.length) * 100)}%`;
+
+        if (solvedCount === TARGETS.length) {
+          stopTimer();
+          dossierStatusEl.textContent = elapsedSec <= 180 ? `Готово за ${formatTime(elapsedSec)}` : "Досьє зібрано";
+          dossierStatusEl.className = "badge badge-l1";
+        } else {
+          dossierStatusEl.textContent = "У процесі";
+          dossierStatusEl.className = "badge badge-l3";
+        }
+
+        TARGETS.forEach((t) => {
+          const isSolved = Boolean(solvedMap[t.id]);
+          const card = document.createElement("div");
+          card.className = "target-card" + (isSolved ? " solved" : "");
+
+          const head = document.createElement("div");
+          head.className = "target-head";
+
+          const title = document.createElement("div");
+          title.className = "target-title";
+          title.textContent = (isSolved ? "[OK] " : "") + t.title;
+          if (isSolved) title.style.color = "var(--accent)";
+
+          head.appendChild(title);
+
+          const hintText = document.createElement("div");
+          hintText.className = "hint-text hidden";
+          hintText.textContent = "Підказка: " + t.hint;
+
+          if (!isSolved) {
+            const hBtn = document.createElement("button");
+            hBtn.type = "button";
+            hBtn.className = "hint-btn";
+            hBtn.textContent = "Підказка";
+            hBtn.addEventListener("click", () => hintText.classList.toggle("hidden"));
+            head.appendChild(hBtn);
+          }
+
+          card.appendChild(head);
+          card.appendChild(hintText);
+
+          const grid = document.createElement("div");
+          grid.className = "choice-grid";
+
+          t.options.forEach((opt) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "ch-btn";
+            btn.textContent = opt;
+
+            if (isSolved) {
+              btn.disabled = true;
+              if (opt === t.answer) btn.classList.add("correct");
+            } else {
+              btn.addEventListener("click", () => {
+                if (opt === t.answer) {
+                  solvedMap[t.id] = opt;
+                  renderDossier();
+                  updateExploitPreview();
+                } else {
+                  mistakes++;
+                  mistakesValEl.textContent = String(mistakes);
+                  btn.classList.add("wrong");
+                  btn.disabled = true;
+                  showToast("Не збігається з профілем - перевір інші вкладки!");
+                }
+              });
+            }
+
+            grid.appendChild(btn);
+          });
+
+          card.appendChild(grid);
+
+          if (isSolved) {
+            const note = document.createElement("div");
+            note.className = "solved-note";
+            note.textContent = t.why;
+            card.appendChild(note);
+          }
+
+          dossierListEl.appendChild(card);
+        });
+      }
+
+      tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tabBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeTab = btn.dataset.tab;
+          renderFeed();
+        });
+      });
+
+      resetBtn.addEventListener("click", () => {
+        solvedMap = {};
+        mistakes = 0;
+        renderDossier();
+        updateExploitPreview();
+        startTimer();
+        showToast("Досьє скинуто - таймер запущено заново");
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        const solvedCount = Object.keys(solvedMap).length;
+        if (solvedCount < TARGETS.length) {
+          showToast(`Збери всі факти в досьє (${solvedCount}/${TARGETS.length}), щоб завершити розслідування`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, {
+            timeSec: elapsedSec,
+            mistakes
+          });
+        }
+        showToast(`[OK] Вправу #12 (час ${formatTime(elapsedSec)}) збережено у BritvaSec Lab`);
+      });
+
+      renderFeed();
+      renderDossier();
+      updateExploitPreview();
+      startTimer();
+    })();
+  </script>
+</body>
+</html>

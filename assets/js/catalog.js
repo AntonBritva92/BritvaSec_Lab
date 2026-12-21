@@ -134,7 +134,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 3: Механіки",
     tags: ["OSINT", "овершерінг"],
     file: "tools/12-osint.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "13-webcrypto",
