@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #08: Аудитор дозволів на смартфоні - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 24px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .app-selector {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .app-tab {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .app-tab:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .app-tab.active { border-color: var(--accent); background: var(--accent-dim); }
+    .app-tab-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .app-tab-name { font-size: 0.92rem; font-weight: 600; }
+
+    .audit-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .perm-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .perm-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .perm-card:hover { border-color: var(--border-strong); }
+    .perm-card.active-risk { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.08); }
+    .perm-card.active-warn { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.07); }
+    .perm-card.active-ok { border-color: rgba(0, 229, 160, 0.45); background: rgba(0, 229, 160, 0.06); }
+
+    .perm-info { flex: 1; }
+    .perm-title { font-size: 0.92rem; font-weight: 600; margin-bottom: 3px; }
+    .perm-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; }
+
+    .perm-toggle {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .risk-meter {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .risk-score { font-family: var(--font-mono); font-size: 2.3rem; font-weight: 700; line-height: 1; }
+    .risk-label { font-size: 0.9rem; font-weight: 600; }
+
+    .finding-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .finding-item {
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+    .finding-item.f-warn { border-left-color: var(--warn); }
+    .finding-item.f-ok { border-left-color: var(--accent); }
+    .finding-item strong { color: var(--text); display: block; margin-bottom: 2px; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .audit-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - аудит без встановлення програм
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l2">ВПРАВА #08 - Рівень 2: Браузер</span>
+      </div>
+      <h1>Аудитор дозволів на смартфоні</h1>
+      <p>
+        Обери тип додатка нижче й подивись, які дозволи для нього нормальні, а які — ознака шпигунського ПЗ, трекінгу або зловживання привілеями (Android / iOS).
+      </p>
+    </header>
+
+    <div class="app-selector" id="appSelector"></div>
+
+    <div class="audit-layout">
+      <main class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;">
+          <h2 id="activeAppTitle" style="font-size: 1.08rem;">-</h2>
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono);">Постав або зніми галочки</span>
+        </div>
+        <p id="activeAppHint" style="font-size: 0.83rem; color: var(--text-muted); margin-top: 4px;"></p>
+
+        <div class="perm-list" id="permList"></div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 6px;">Індекс ризику додатка</div>
+          <div class="risk-meter">
+            <div class="risk-score" id="riskScore">0%</div>
+            <div class="risk-label" id="riskLabel">-</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="riskFill"></div>
+          </div>
+          <p id="riskSummary" style="font-size: 0.83rem; color: var(--text-muted); margin-top: 10px;"></p>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Розбір дозволів і рекомендації</h2>
+          <div class="finding-list" id="findingList"></div>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "08-permissions";
+
+      const PERMISSIONS = [
+        { id: "camera", label: "Камера", desc: "Доступ до зйомки фото та відео." },
+        { id: "mic", label: "Мікрофон", desc: "Запис звуку (можливість прослуховування)." },
+        { id: "location_always", label: "Геолокація (завжди у фоні)", desc: "Постійне відстеження координат навіть коли додаток закритий." },
+        { id: "contacts", label: "Контакти (телефонна книга)", desc: "Читання імен, номерів і пошт усіх твоїх знайомих." },
+        { id: "sms", label: "Читання SMS / журнал дзвінків", desc: "Перехоплення одноразових кодів 2FA та банківських сповіщень." },
+        { id: "storage", label: "Усі файли та галерея", desc: "Доступ до фото, документів, скріншотів і завантажень." },
+        { id: "accessibility", label: "Спеціальні можливості (Accessibility)", desc: "Повний контроль екрана: читання натискань і автокліки (Android)." },
+        { id: "overlay", label: "Поверх інших вікон (Overlay)", desc: "Може малювати фейкове вікно входу поверх додатка банку." }
+      ];
+
+      const APPS = [
+        {
+          id: "flashlight",
+          category: "Утиліта",
+          name: "Безкоштовний ліхтарик",
+          hint: "Справжньому ліхтарику зазвичай потрібен лише вбудований системний перемикач (або максимум доступ до спалаху). Все інше — зайве.",
+          defaultChecked: ["camera", "location_always", "contacts", "sms"],
+          allowed: ["camera"],
+          warn: [],
+          advice: {
+            camera: "У старих версіях ОС доступ до камери використовувався для керування спалахом. У сучасних Android/iOS використовуй вбудований ліхтарик у шторці.",
+            location_always: "Ліхтарику не потрібні твої координати. Найчастіше це збір даних для продажу рекламним брокерам.",
+            contacts: "Типовий збір телефонної книги для спам-баз або соціальної інженерії.",
+            sms: "Критичний ризик! Це головний спосіб перехоплення SMS-кодів від банків та месенджерів.",
+            mic: "Ліхтарику не потрібен мікрофон — ризик прихованого запису аудіо.",
+            storage: "Немає жодної причини читати твою галерею.",
+            accessibility: "Критично: через Accessibility трояни можуть самі підтверджувати перекази й красти паролі.",
+            overlay: "Критично: можливість підмінити вікно авторизації банку."
+          }
+        },
+        {
+          id: "qr",
+          category: "Сканер",
+          name: "Сканер QR-кодів",
+          hint: "Зверни увагу: сучасні камери Android та iOS сканують QR-коди самі без сторонніх додатків.",
+          defaultChecked: ["camera", "storage", "location_always", "overlay"],
+          allowed: ["camera"],
+          warn: ["storage"],
+          advice: {
+            camera: "Потрібна для сканування коду. Але варто вибирати режим «Тільки під час використання».",
+            storage: "Може знадобитися лише якщо ти скануєш QR зі збереженого скріншота. Краще видавати вибірковий доступ до одного фото.",
+            location_always: "Фонова геолокація сканеру не потрібна.",
+            overlay: "Небезпечний дозвіл для сканера — дозволяє показувати нав'язливу рекламу або фейкові вікна.",
+            sms: "Критично: сканер не має читати твої SMS.",
+            contacts: "Сканеру не потрібна твоя адресна книга.",
+            mic: "Мікрофон для QR-кодів зайвий.",
+            accessibility: "Критичний ризик повного перехоплення керування телефоном."
+          }
+        },
+        {
+          id: "calc",
+          category: "Офіс",
+          name: "«Розумний» калькулятор",
+          hint: "Калькулятор — класичний приклад додатка, під який часто маскують шкідливе ПЗ або агресивну рекламу.",
+          defaultChecked: ["storage", "contacts", "accessibility"],
+          allowed: [],
+          warn: [],
+          advice: {
+            camera: "Калькулятору не потрібна камера (виняток — спеціалізовані додатки для розв'язання рівнянь із фото).",
+            mic: "Немає причини записувати звук.",
+            location_always: "Типове відстеження для реклами.",
+            contacts: "Калькулятору не потрібні твої контакти.",
+            sms: "Критичний ризик крадіжки кодів підтвердження.",
+            storage: "Часто під виглядом «калькулятора-сейфу» додатки отримують повний доступ до файлів.",
+            accessibility: "Критичний ризик: повний доступ до екрана та перехоплення паролів.",
+            overlay: "Може використовуватися для показу фейкових вікон або реклами."
+          }
+        },
+        {
+          id: "messenger",
+          category: "Зв'язок",
+          name: "Месенджер (Telegram/Signal)",
+          hint: "Тут багато дозволів є виправданими, але принцип мінімальних привілеїв усе одно працює.",
+          defaultChecked: ["camera", "mic", "contacts", "storage"],
+          allowed: ["camera", "mic", "storage"],
+          warn: ["contacts"],
+          advice: {
+            camera: "Потрібна для відеодзвінків і відправки фото (режим «Під час використання»).",
+            mic: "Потрібен для голосових і дзвінків (режим «Під час використання»).",
+            storage: "Потрібен для надсилання фото/файлів. За можливості обмежуй до обраних фото.",
+            contacts: "Зручно для пошуку знайомих, але можеш вимкнути синхронізацію, якщо не хочеш передавати телефонну книгу на сервер.",
+            location_always: "Не давай доступ «Завжди у фоні» — якщо треба скинути точку, достатньо одноразового доступу.",
+            sms: "Звичайному месенджеру постійне читання SMS не потрібне — одноразовий код входу можна ввести руками.",
+            accessibility: "Критичний ризик! Офіційному месенджеру це не потрібно.",
+            overlay: "Зайвий ризик для більшості користувачів."
+          }
+        }
+      ];
+
+      const appSelectorEl = document.getElementById("appSelector");
+      const activeAppTitleEl = document.getElementById("activeAppTitle");
+      const activeAppHintEl = document.getElementById("activeAppHint");
+      const permListEl = document.getElementById("permList");
+      const riskScoreEl = document.getElementById("riskScore");
+      const riskLabelEl = document.getElementById("riskLabel");
+      const riskFillEl = document.getElementById("riskFill");
+      const riskSummaryEl = document.getElementById("riskSummary");
+      const findingListEl = document.getElementById("findingList");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      const state = {};
+      APPS.forEach((a) => { state[a.id] = new Set(a.defaultChecked); });
+
+      let activeAppIdx = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3000);
+      }
+
+      function renderTabs() {
+        appSelectorEl.innerHTML = "";
+        APPS.forEach((app, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "app-tab" + (idx === activeAppIdx ? " active" : "");
+
+          const top = document.createElement("div");
+          top.className = "app-tab-top";
+          const cat = document.createElement("span");
+          cat.textContent = app.category.toUpperCase();
+          const cnt = document.createElement("span");
+          cnt.textContent = `${state[app.id].size} дозв.`;
+          top.appendChild(cat);
+          top.appendChild(cnt);
+
+          const name = document.createElement("div");
+          name.className = "app-tab-name";
+          name.textContent = app.name;
+
+          btn.appendChild(top);
+          btn.appendChild(name);
+          btn.addEventListener("click", () => {
+            activeAppIdx = idx;
+            renderAll();
+          });
+          appSelectorEl.appendChild(btn);
+        });
+      }
+
+      function evalPermission(app, permId) {
+        if (app.allowed.includes(permId)) return "ok";
+        if (app.warn.includes(permId)) return "warn";
+        return "risk";
+      }
+
+      function renderPermissions(app) {
+        activeAppTitleEl.textContent = app.name;
+        activeAppHintEl.textContent = app.hint;
+        permListEl.innerHTML = "";
+        const selected = state[app.id];
+
+        PERMISSIONS.forEach((perm) => {
+          const isChecked = selected.has(perm.id);
+          const kind = evalPermission(app, perm.id);
+
+          const label = document.createElement("label");
+          let cls = "perm-card";
+          if (isChecked) cls += ` active-${kind}`;
+          label.className = cls;
+
+          const info = document.createElement("div");
+          info.className = "perm-info";
+          const title = document.createElement("div");
+          title.className = "perm-title";
+          title.textContent = perm.label;
+          const desc = document.createElement("div");
+          desc.className = "perm-desc";
+          desc.textContent = perm.desc;
+          info.appendChild(title);
+          info.appendChild(desc);
+
+          const input = document.createElement("input");
+          input.type = "checkbox";
+          input.className = "perm-toggle";
+          input.checked = isChecked;
+          input.addEventListener("change", () => {
+            if (input.checked) selected.add(perm.id);
+            else selected.delete(perm.id);
+            renderAll();
+          });
+
+          label.appendChild(info);
+          label.appendChild(input);
+          permListEl.appendChild(label);
+        });
+      }
+
+      function renderAnalysis(app) {
+        const selected = state[app.id];
+        let riskPoints = 0;
+        const findings = [];
+
+        selected.forEach((permId) => {
+          const perm = PERMISSIONS.find((p) => p.id === permId);
+          const kind = evalPermission(app, permId);
+          const isCriticalPerm = permId === "sms" || permId === "accessibility" || permId === "overlay";
+
+          if (kind === "risk") {
+            riskPoints += isCriticalPerm ? 35 : 20;
+            findings.push({
+              kind: "risk",
+              title: `[!] Забрати: ${perm.label}`,
+              text: app.advice[permId] || "Цей дозвіл не потрібен для роботи додатка."
+            });
+          } else if (kind === "warn") {
+            riskPoints += 12;
+            findings.push({
+              kind: "warn",
+              title: `[~] Обмежити: ${perm.label}`,
+              text: app.advice[permId] || "Давай доступ лише за реальної потреби."
+            });
+          } else {
+            findings.push({
+              kind: "ok",
+              title: `[OK] Виправдано: ${perm.label}`,
+              text: app.advice[permId] || "Дозвіл відповідає призначенню додатка."
+            });
+          }
+        });
+
+        const score = Math.min(100, riskPoints);
+        riskScoreEl.textContent = `${score}%`;
+        riskFillEl.style.width = `${score}%`;
+
+        if (score >= 60) {
+          riskScoreEl.style.color = "var(--danger)";
+          riskLabelEl.style.color = "var(--danger)";
+          riskLabelEl.textContent = "Високий ризик";
+          riskSummaryEl.textContent = "Додаток має надлишкові та небезпечні права. Якщо він невідомого походження — краще видалити або негайно відкликати зайві дозволи.";
+        } else if (score >= 25) {
+          riskScoreEl.style.color = "var(--warn)";
+          riskLabelEl.style.color = "var(--warn)";
+          riskLabelEl.textContent = "Є зайві права";
+          riskSummaryEl.textContent = "Частина дозволів не потрібна для базової функції. Рекомендується переглянути налаштування приватності.";
+        } else {
+          riskScoreEl.style.color = "var(--accent)";
+          riskLabelEl.style.color = "var(--accent)";
+          riskLabelEl.textContent = "Прийнятний рівень";
+          riskSummaryEl.textContent = "Дотримано принципу мінімальних привілеїв. Залишається час від часу перевіряти активні права після оновлень ОС.";
+        }
+
+        findingListEl.innerHTML = "";
+        if (findings.length === 0) {
+          const ok = document.createElement("div");
+          ok.className = "finding-item f-ok";
+          ok.textContent = "Жодного чутливого дозволу не надано. Ризик мінімальний.";
+          findingListEl.appendChild(ok);
+          return;
+        }
+
+        const order = { risk: 0, warn: 1, ok: 2 };
+        findings.sort((a, b) => order[a.kind] - order[b.kind]).forEach((f) => {
+          const div = document.createElement("div");
+          div.className = `finding-item f-${f.kind}`;
+          const strong = document.createElement("strong");
+          strong.textContent = f.title;
+          div.appendChild(strong);
+          div.appendChild(document.createTextNode(f.text));
+          findingListEl.appendChild(div);
+        });
+      }
+
+      function renderAll() {
+        const app = APPS[activeAppIdx];
+        renderTabs();
+        renderPermissions(app);
+        renderAnalysis(app);
+      }
+
+      markDoneBtn.addEventListener("click", () => {
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { appsReviewed: APPS.length });
+        }
+        showToast("[OK] Вправу #08 відмічено як пройдену у BritvaSec Lab");
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
