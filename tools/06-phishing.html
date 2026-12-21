@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #06: Фішинг-симулятор - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .case-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .case-pill {
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .case-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .case-pill.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); font-weight: 700; }
+    .case-pill.ok { border-color: rgba(0, 229, 160, 0.5); color: var(--accent); }
+    .case-pill.fail { border-color: rgba(251, 113, 133, 0.55); color: var(--danger); }
+
+    .sim-layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Mock Client Window */
+    .client-window {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .client-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 16px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .channel-badge {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.74rem;
+    }
+    .ch-email { background: rgba(56, 189, 248, 0.14); color: var(--info); border: 1px solid rgba(56, 189, 248, 0.3); }
+    .ch-telegram { background: rgba(0, 229, 160, 0.12); color: var(--accent); border: 1px solid rgba(0, 229, 160, 0.3); }
+    .ch-sms { background: rgba(251, 191, 36, 0.14); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.3); }
+
+    .client-body { padding: 18px; }
+
+    .msg-meta {
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
+
+    .meta-key { color: var(--text-muted); min-width: 82px; font-family: var(--font-mono); font-size: 0.8rem; }
+    .meta-val { color: var(--text); word-break: break-all; }
+    .meta-subject { font-size: 1.04rem; font-weight: 700; margin-top: 8px; color: var(--text); }
+
+    .headers-toggle {
+      margin-top: 10px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--info);
+      cursor: pointer;
+    }
+    .headers-toggle:hover { border-color: var(--info); }
+
+    .headers-box {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: #080c12;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .msg-text {
+      font-size: 0.92rem;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+      margin-bottom: 16px;
+    }
+
+    .mock-link {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--info);
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .mock-link:hover { background: rgba(56, 189, 248, 0.24); }
+
+    .url-preview-bar {
+      padding: 9px 14px;
+      background: #070a10;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      word-break: break-all;
+    }
+
+    .url-preview-bar strong { color: var(--warn); }
+
+    /* Decision Controls */
+    .decision-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .btn-phish {
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      background: rgba(251, 113, 133, 0.14);
+      color: var(--danger);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-phish:hover { background: rgba(251, 113, 133, 0.24); }
+
+    .btn-legit {
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(0, 229, 160, 0.45);
+      background: rgba(0, 229, 160, 0.12);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-legit:hover { background: rgba(0, 229, 160, 0.22); }
+
+    .btn-phish:disabled, .btn-legit:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Feedback Panel */
+    .verdict-card {
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      margin-bottom: 14px;
+    }
+    .verdict-card.v-ok { border-color: rgba(0, 229, 160, 0.5); }
+    .verdict-card.v-fail { border-color: rgba(251, 113, 133, 0.55); }
+
+    .verdict-title { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+    .verdict-sub { font-size: 0.84rem; color: var(--text-muted); line-height: 1.45; }
+
+    .clue-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+    .clue-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .clue-item.clue-green { border-left-color: var(--accent); }
+    .clue-item strong { color: var(--text); display: block; margin-bottom: 2px; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .case-strip { grid-template-columns: repeat(3, 1fr); }
+      .sim-layout { grid-template-columns: 1fr; }
+      .decision-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Безпечна пісочниця - усі посилання всередині неактивні
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l2">ВПРАВА #06 - Рівень 2: Браузер</span>
+      </div>
+      <h1>Фішинг-симулятор (Пошта + Telegram + SMS)</h1>
+      <p>
+        Проаналізуй 6 реальних сценаріїв. Наводь курсор (або клікай) на кнопки й посилання всередині повідомлень, щоб побачити справжній URL у нижній панелі, та розгортай технічні заголовки листів. Увага: серед кейсів є і <strong>легітимні</strong> повідомлення.
+      </p>
+    </header>
+
+    <div class="case-strip" id="caseStrip"></div>
+
+    <div class="sim-layout">
+      <main>
+        <div class="client-window">
+          <div class="client-topbar">
+            <span id="clientTitle">Поштовий клієнт</span>
+            <span class="channel-badge" id="channelBadge">EMAIL</span>
+          </div>
+
+          <div class="client-body">
+            <div class="msg-meta" id="msgMeta"></div>
+            <div class="msg-text" id="msgText"></div>
+            <div id="linkContainer"></div>
+          </div>
+
+          <div class="url-preview-bar" id="urlPreviewBar">
+            Наведи або клікни на посилання в повідомленні, щоб побачити справжню адресу переходу.
+          </div>
+        </div>
+
+        <div class="decision-row">
+          <button type="button" class="btn-phish" id="btnPhish">Це фішинг (Заблокувати)</button>
+          <button type="button" class="btn-legit" id="btnLegit">Легітимно (Безпечно)</button>
+        </div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel" id="analysisPanel">
+          <h2 style="font-size: 0.96rem; margin-bottom: 8px;">Розбір кейсу</h2>
+          <p id="waitingHint" style="font-size: 0.84rem; color: var(--text-muted);">
+            Уважно перевір відправника, заголовки та реальний URL, перш ніж винести вердикт зліва.
+          </p>
+
+          <div id="verdictWrap" class="hidden">
+            <div class="verdict-card" id="verdictCard">
+              <div class="verdict-title" id="verdictTitle"></div>
+              <div class="verdict-sub" id="verdictSub"></div>
+            </div>
+
+            <div style="font-size: 0.85rem; font-weight: 600;">Ключові індикатори:</div>
+            <div class="clue-list" id="clueList"></div>
+
+            <button type="button" class="btn btn-primary hidden" id="nextCaseBtn" style="width: 100%; margin-top: 14px;">
+              Наступний кейс ->
+            </button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 8px;">
+            <span style="color: var(--text-muted);">Точність розпізнавання:</span>
+            <strong id="scoreText" style="font-family: var(--font-mono); color: var(--accent);">0 / 6</strong>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="scoreFill"></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "06-phishing";
+
+      const CASES = [
+        {
+          id: "c1",
+          short: "#1 Email",
+          channel: "email",
+          channelLabel: "EMAIL",
+          clientTitle: "Корпоративна пошта",
+          from: "HR Department <hr@company-payroll-ua.xyz>",
+          to: "you@company.ua",
+          subject: "Терміново: оновлена відомість премій за грудень",
+          date: "Сьогодні, 09:14",
+          headers: "Return-Path: <bounce@mailer-promo88.top>\nReply-To: hr.docs.verify@gmail.com\nReceived-SPF: fail (domain does not designate sender IP)\nDKIM-Signature: none\nDMARC: fail",
+          body: "Доброго дня!\n\nБухгалтерія оновила розрахунок річних премій. Щоб підтвердити суму до виплати до 15:00 сьогодні, відкрийте документ за посиланням нижче та авторизуйтесь через корпоративний акаунт.\n\nЗ повагою,\nВідділ кадрів",
+          linkText: "Відкрити відомість (Google Docs)",
+          realUrl: "https://docs.google.com.payroll-auth-ua.xyz/login",
+          isPhishing: true,
+          clues: [
+            { green: false, title: "Чужий домен відправника (.xyz)", desc: "Внутрішній HR пише з корпоративного домену, а не з company-payroll-ua.xyz." },
+            { green: false, title: "Провалені SPF/DKIM/DMARC і лівий Reply-To", desc: "У заголовках видно підміну адреси та відповідь на звичайний Gmail." },
+            { green: false, title: "Фейковий піддомен Google Docs", desc: "Реальний домен у посиланні - payroll-auth-ua.xyz, а docs.google.com лише піддомен." }
+          ]
+        },
+        {
+          id: "c2",
+          short: "#2 Telegram",
+          channel: "telegram",
+          channelLabel: "TELEGRAM",
+          clientTitle: "Telegram - Особисті повідомлення",
+          from: "Олег (колега з попередньої роботи)",
+          to: "Ви",
+          subject: "",
+          date: "Сьогодні, 11:42",
+          headers: "",
+          body: "Привіт! Виручи будь ласка, підпиши петицію за мого родича, там реально 35 голосів не вистачає до закриття збору!\n\nГолосування швидке, авторизація через Telegram за 10 секунд:",
+          linkText: "https://petition.president.gov.ua/petition/241908",
+          realUrl: "https://petition-gov-ua.vote-confirm.top/tg-auth",
+          isPhishing: true,
+          clues: [
+            { green: false, title: "Підміна тексту посилання", desc: "У чаті написано petition.president.gov.ua, але реальний перехід веде на vote-confirm.top." },
+            { green: false, title: "Пастка «авторизація через Telegram»", desc: "Офіційні державні петиції підписуються через Дія.Підпис або BankID, ніколи не через код входу в Telegram." },
+            { green: false, title: "Класичний викрадений акаунт знайомого", desc: "Емоційне прохання від знайомого - найпоширеніший спосіб крадіжки Telegram-акаунтів в Україні." }
+          ]
+        },
+       {
+          id: "c3",
+          short: "#3 SMS",
+          channel: "sms",
+          channelLabel: "SMS",
+          clientTitle: "Повідомлення (SMS)",
+          from: "NovaPoshta-Info (+380 99 412 88 10)",
+          to: "Ваш номер",
+          subject: "",
+          date: "Сьогодні, 13:05",
+          headers: "",
+          body: "NovaPoshta: Вашу посилку UA904122 затримано на сортувальному терміналі через неповну адресу доставки. Оновіть дані протягом 24 годин, інакше відправлення повернуть:",
+          linkText: "http://novaposhta-track-ua.cfd/update-address",
+          realUrl: "http://novaposhta-track-ua.cfd/update-address",
+          isPhishing: true,
+          clues: [
+            { green: false, title: "Звичайний мобільний номер + неповний бренд", desc: "Офіційна Нова Пошта надсилає сповіщення через альфа-ім'я NovaPoshta або push у додатку." },
+            { green: false, title: "Незахищений HTTP і підозріла зона .cfd", desc: "Офіційний домен - novaposhta.ua. Зону .cfd масово використовують для крадіжки даних банківських карток під виглядом доплати 15-30 грн." }
+          ]
+        },
+        {
+          id: "c4",
+          short: "#4 Email",
+          channel: "email",
+          channelLabel: "EMAIL",
+          clientTitle: "Особиста пошта",
+          from: "Google <no-reply@accounts.google.com>",
+          to: "anton@gmail.com",
+          subject: "Сповіщення безпеки: новий вхід у ваш обліковий запис Google",
+          date: "Вчора, 21:18",
+          headers: "Return-Path: <3abc99@gaia.bounces.google.com>\nReply-To: no-reply@accounts.google.com\nReceived-SPF: pass (google.com designates sender)\nDKIM-Signature: pass (d=accounts.google.com)\nDMARC: pass (p=REJECT)",
+          body: "У ваш обліковий запис Google щойно виконано вхід із нового пристрою (Windows, Київ, Україна).\n\nЯкщо це були ви, жодних дій не потрібно. Якщо ви не впізнаєте цю дію, перевірте активність безпеки в налаштуваннях акаунта.",
+          linkText: "Перевірити дії в акаунті",
+          realUrl: "https://myaccount.google.com/notifications",
+          isPhishing: false,
+          clues: [
+            { green: true, title: "Автентичний домен і чисті заголовки", desc: "SPF, DKIM і DMARC мають статус PASS, відправник - офіційний accounts.google.com." },
+            { green: true, title: "Коректне посилання на myaccount.google.com", desc: "Кореневий домен - google.com, без сторонніх редіректів і підмін." },
+            { green: true, title: "Спокійний тон без паніки", desc: "Лист не вимагає терміново ввести пароль за 5 хвилин і прямо каже: якщо входили ви - нічого робити не треба." }
+          ]
+        },
+        {
+          id: "c5",
+          short: "#5 Email",
+          channel: "email",
+          channelLabel: "EMAIL",
+          clientTitle: "Корпоративна пошта",
+          from: "IT Service Desk <support@micr0soft-sso.com>",
+          to: "you@company.ua",
+          subject: "[ACTION REQUIRED] Термін дії вашого пароля спливає через 2 години",
+          date: "Сьогодні, 14:01",
+          headers: "Return-Path: <mailer@micr0soft-sso.com>\nReply-To: support@micr0soft-sso.com\nReceived-SPF: pass (for micr0soft-sso.com)\nDKIM-Signature: pass (d=micr0soft-sso.com)\nDMARC: none",
+          body: "Шановний користувачу,\n\nВаш корпоративний пароль Microsoft 365 спливає сьогодні о 16:00. Щоб уникнути блокування пошти та втрати доступу до файлів, залиште поточний пароль активним за посиланням нижче:",
+          linkText: "Зберегти поточний пароль",
+          realUrl: "https://login.microsoftonline.com@sso-verify.icu/keep-pwd",
+          isPhishing: true,
+          clues: [
+            { green: false, title: "Тайпосквотинг у домені: micr0soft (нуль замість o)", desc: "Зверни увагу: SPF і DKIM пройшли PASS, бо зловмисник чесно налаштував їх для свого фейкового домену. PASS не означає, що домен справжній!" },
+            { green: false, title: "Трюк із символом @ у посиланні", desc: "Усе до @ ігнорується як логін - реальний фішинговий сервер знаходиться на sso-verify.icu." },
+            { green: false, title: "Абсурдна дія «Зберегти поточний пароль»", desc: "Корпоративні політики ніколи не пропонують «натиснути кнопку, щоб не міняти пароль»." }
+          ]
+        },
+        {
+          id: "c6",
+          short: "#6 Telegram",
+          channel: "telegram",
+          channelLabel: "TELEGRAM",
+          clientTitle: "Telegram - Робочий чат",
+          from: "Ірина (IT-відділ)",
+          to: "Ви",
+          subject: "",
+          date: "Сьогодні, 14:20",
+          headers: "",
+          body: "Привіт! Я там оновила таблицю доступів по нових працівниках. Глянь, будь ласка, тікет SEC-142 у нашій Jira, коли буде час - треба твоє погодження по ролях. Дякую!",
+          linkText: "",
+          realUrl: "",
+          isPhishing: false,
+          clues: [
+            { green: true, title: "Немає підозрілих посилань і вкладень", desc: "Колега просто називає номер задачі у звичній системі, куди ти зайдеш сам через закладку." },
+            { green: true, title: "Відсутність штучного тиску", desc: "Звичайний робочий контекст, без «терміново за 5 хвилин» і без запиту паролів чи кодів." }
+          ]
+        }
+      ];
+
+      // DOM
+      const caseStripEl = document.getElementById("caseStrip");
+      const clientTitleEl = document.getElementById("clientTitle");
+      const channelBadgeEl = document.getElementById("channelBadge");
+      const msgMetaEl = document.getElementById("msgMeta");
+      const msgTextEl = document.getElementById("msgText");
+      const linkContainerEl = document.getElementById("linkContainer");
+      const urlPreviewBarEl = document.getElementById("urlPreviewBar");
+      const btnPhish = document.getElementById("btnPhish");
+      const btnLegit = document.getElementById("btnLegit");
+      const waitingHintEl = document.getElementById("waitingHint");
+      const verdictWrapEl = document.getElementById("verdictWrap");
+      const verdictCardEl = document.getElementById("verdictCard");
+      const verdictTitleEl = document.getElementById("verdictTitle");
+      const verdictSubEl = document.getElementById("verdictSub");
+      const clueListEl = document.getElementById("clueList");
+      const nextCaseBtn = document.getElementById("nextCaseBtn");
+      const scoreTextEl = document.getElementById("scoreText");
+      const scoreFillEl = document.getElementById("scoreFill");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      const answers = {}; // caseId -> { userSaidPhish, correct }
+      let activeIdx = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3200);
+      }
+
+      function renderStrip() {
+        caseStripEl.innerHTML = "";
+        CASES.forEach((c, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const ans = answers[c.id];
+          let cls = "case-pill";
+          if (idx === activeIdx) cls += " active";
+          else if (ans) cls += ans.correct ? " ok" : " fail";
+          btn.className = cls;
+
+          const mark = ans ? (ans.correct ? " [OK]" : " [X]") : "";
+          btn.textContent = c.short + mark;
+          btn.addEventListener("click", () => loadCase(idx));
+          caseStripEl.appendChild(btn);
+        });
+      }
+
+      function updateScore() {
+        const total = CASES.length;
+        const correct = Object.values(answers).filter((a) => a.correct).length;
+        scoreTextEl.textContent = `${correct} / ${total}`;
+        scoreFillEl.style.width = `${Math.round((correct / total) * 100)}%`;
+      }
+
+      function addMetaRow(parent, key, val) {
+        const row = document.createElement("div");
+        row.className = "meta-row";
+        const k = document.createElement("span");
+        k.className = "meta-key";
+        k.textContent = key;
+        const v = document.createElement("span");
+        v.className = "meta-val";
+        v.textContent = val;
+        row.appendChild(k);
+        row.appendChild(v);
+        parent.appendChild(row);
+      }
+
+      function setUrlPreview(url) {
+        urlPreviewBarEl.innerHTML = "";
+        if (!url) {
+          urlPreviewBarEl.textContent = "Наведи або клікни на посилання в повідомленні, щоб побачити справжню адресу переходу.";
+          return;
+        }
+        const label = document.createElement("span");
+        label.textContent = "Реальний URL:";
+        const val = document.createElement("strong");
+        val.textContent = url;
+        urlPreviewBarEl.appendChild(label);
+        urlPreviewBarEl.appendChild(val);
+      }
+
+      function loadCase(idx) {
+        activeIdx = idx;
+        const c = CASES[idx];
+
+        clientTitleEl.textContent = c.clientTitle;
+        channelBadgeEl.textContent = c.channelLabel;
+        channelBadgeEl.className = `channel-badge ch-${c.channel}`;
+
+        // Meta
+        msgMetaEl.innerHTML = "";
+        addMetaRow(msgMetaEl, "Від:", c.from);
+        addMetaRow(msgMetaEl, "Кому:", c.to);
+        addMetaRow(msgMetaEl, "Час:", c.date);
+
+        if (c.subject) {
+          const subj = document.createElement("div");
+          subj.className = "meta-subject";
+          subj.textContent = c.subject;
+          msgMetaEl.appendChild(subj);
+        }
+
+        if (c.headers) {
+          const hBtn = document.createElement("button");
+          hBtn.type = "button";
+          hBtn.className = "headers-toggle";
+          hBtn.textContent = "+ Показати технічні заголовки (SPF / DKIM / Reply-To)";
+
+          const hBox = document.createElement("div");
+          hBox.className = "headers-box hidden";
+          hBox.textContent = c.headers;
+
+          hBtn.addEventListener("click", () => {
+            const isHidden = hBox.classList.toggle("hidden");
+            hBtn.textContent = isHidden
+              ? "+ Показати технічні заголовки (SPF / DKIM / Reply-To)"
+              : "- Сховати технічні заголовки";
+          });
+
+          msgMetaEl.appendChild(hBtn);
+          msgMetaEl.appendChild(hBox);
+        }
+
+        // Body
+        msgTextEl.textContent = c.body;
+
+        // Mock Link
+        linkContainerEl.innerHTML = "";
+        setUrlPreview("");
+        if (c.linkText) {
+          const linkBtn = document.createElement("button");
+          linkBtn.type = "button";
+          linkBtn.className = "mock-link";
+          linkBtn.textContent = c.linkText;
+
+          linkBtn.addEventListener("mouseenter", () => setUrlPreview(c.realUrl));
+          linkBtn.addEventListener("focus", () => setUrlPreview(c.realUrl));
+          linkBtn.addEventListener("click", () => setUrlPreview(c.realUrl));
+
+          linkContainerEl.appendChild(linkBtn);
+        } else {
+          urlPreviewBarEl.textContent = "У цьому повідомленні немає зовнішніх посилань.";
+        }
+
+        // State of answer
+        const existing = answers[c.id];
+        btnPhish.disabled = Boolean(existing);
+        btnLegit.disabled = Boolean(existing);
+
+        if (existing) {
+          renderVerdict(c, existing.correct);
+        } else {
+          waitingHintEl.classList.remove("hidden");
+          verdictWrapEl.classList.add("hidden");
+        }
+
+        renderStrip();
+      }
+
+      function renderVerdict(c, isCorrect) {
+        waitingHintEl.classList.add("hidden");
+        verdictWrapEl.classList.remove("hidden");
+
+        verdictCardEl.className = "verdict-card " + (isCorrect ? "v-ok" : "v-fail");
+        verdictTitleEl.style.color = isCorrect ? "var(--accent)" : "var(--danger)";
+
+        if (isCorrect) {
+          verdictTitleEl.textContent = c.isPhishing
+            ? "Правильно! Це фішинг"
+            : "Правильно! Це легітимне повідомлення";
+          verdictSubEl.textContent = "Ти точно визначив природу повідомлення. Звір свої спостереження з індикаторами нижче.";
+        } else {
+          verdictTitleEl.textContent = c.isPhishing
+            ? "Помилка - це був фішинг!"
+            : "Хибна тривога - повідомлення було справжнім";
+          verdictSubEl.textContent = c.isPhishing
+            ? "У реальності перехід за цим посиланням призвів би до крадіжки облікових даних або картки."
+            : "Перевіряти підозрілі листи - правильно, але тут усі технічні індикатори чисті.";
+        }
+
+        clueListEl.innerHTML = "";
+        c.clues.forEach((clue) => {
+          const item = document.createElement("div");
+          item.className = "clue-item" + (clue.green ? " clue-green" : "");
+          const strong = document.createElement("strong");
+          strong.textContent = clue.title;
+          const text = document.createTextNode(clue.desc);
+          item.appendChild(strong);
+          item.appendChild(text);
+          clueListEl.appendChild(item);
+        });
+
+        nextCaseBtn.classList.toggle("hidden", activeIdx >= CASES.length - 1);
+      }
+
+      function handleDecision(userSaysPhish) {
+        const c = CASES[activeIdx];
+        if (answers[c.id]) return;
+
+        const correct = userSaysPhish === c.isPhishing;
+        answers[c.id] = { userSaysPhish, correct };
+
+        btnPhish.disabled = true;
+        btnLegit.disabled = true;
+
+        renderVerdict(c, correct);
+        renderStrip();
+        updateScore();
+      }
+
+      btnPhish.addEventListener("click", () => handleDecision(true));
+      btnLegit.addEventListener("click", () => handleDecision(false));
+
+      nextCaseBtn.addEventListener("click", () => {
+        if (activeIdx < CASES.length - 1) loadCase(activeIdx + 1);
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        const answeredCount = Object.keys(answers).length;
+        if (answeredCount < CASES.length) {
+          showToast(`Пройди всі кейси (${answeredCount}/${CASES.length}), щоб зафіксувати результат`);
+          return;
+        }
+        const correct = Object.values(answers).filter((a) => a.correct).length;
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { score: correct, total: CASES.length });
+        }
+        showToast(`[OK] Вправу #06 (${correct}/${CASES.length}) збережено у BritvaSec Lab`);
+      });
+
+      updateScore();
+      loadCase(0);
+    })();
+  </script>
+</body>
+</html>
