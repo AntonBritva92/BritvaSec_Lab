@@ -66,7 +66,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 2: Браузер",
     tags: ["фішинг", "пошта", "telegram"],
     file: "tools/06-phishing.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "07-exif-cleaner",
@@ -77,7 +77,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 2: Браузер",
     tags: ["приватність", "EXIF", "Canvas"],
     file: "tools/07-exif-cleaner.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "08-permissions",
