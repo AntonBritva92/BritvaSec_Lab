@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CyberHygiene Lab - Інтерактивна лабораторія кібербезпеки</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="brand">
+        <h1><span class="brand-accent">>_</span> CyberHygiene Lab</h1>
+        <p>20 інтерактивних веб-інструментів та симуляторів для практики кібергігієни: від базового чек-листа до аналізу логів і захисту від DDoS.</p>
+        <div class="privacy-pill">
+          <span class="privacy-dot"></span>
+          100% локально у браузері - 0 запитів на сервер (перевір DevTools -> Network)
+        </div>
+      </div>
+
+      <aside class="progress-box" aria-label="Ваш прогрес">
+        <div class="progress-meta">
+          <span>Пройдено модулів: <strong id="progressText">0 / 20</strong></span>
+          <strong id="progressPercent">0%</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-actions">
+          <button type="button" class="btn btn-ghost" id="resetProgressBtn">Скинути прогрес</button>
+        </div>
+      </aside>
+    </header>
+
+    <section class="toolbar" aria-label="Пошук та фільтри">
+      <input
+        type="search"
+        id="searchInput"
+        class="search-input"
+        placeholder="Пошук за назвою або тегом (наприклад: фішинг, 2FA, EXIF)..."
+        autocomplete="off"
+      >
+      <div class="filter-group" id="filterGroup">
+        <button type="button" class="filter-btn active" data-filter="all">Усі (20)</button>
+        <button type="button" class="filter-btn" data-filter="ready">Готові</button>
+        <button type="button" class="filter-btn" data-filter="1">Рівень 1</button>
+        <button type="button" class="filter-btn" data-filter="2">Рівень 2</button>
+        <button type="button" class="filter-btn" data-filter="3">Рівень 3</button>
+        <button type="button" class="filter-btn" data-filter="4">Рівень 4</button>
+      </div>
+    </section>
+
+    <main>
+      <div class="grid" id="catalogGrid"></div>
+      <div class="empty-state" id="emptyState">
+        За таким запитом модулів не знайдено. Спробуй інше ключове слово або скинь фільтр.
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>CyberHygiene Lab - модульний Zero-Build пет-проєкт</span>
+      <span>Прогрес зберігається виключно у вашому localStorage</span>
+    </footer>
+  </div>
+
+  <script src="assets/js/progress.js"></script>
+  <script src="assets/js/catalog.js"></script>
+  <script>
+    (function () {
+      const catalog = window.CYBER_CATALOG || [];
+      const progress = window.CyberProgress;
+
+      const gridEl = document.getElementById("catalogGrid");
+      const emptyEl = document.getElementById("emptyState");
+      const searchEl = document.getElementById("searchInput");
+      const filterGroupEl = document.getElementById("filterGroup");
+      const progressTextEl = document.getElementById("progressText");
+      const progressPercentEl = document.getElementById("progressPercent");
+      const progressFillEl = document.getElementById("progressFill");
+      const resetBtnEl = document.getElementById("resetProgressBtn");
+
+      let currentFilter = "all";
+      let currentQuery = "";
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, """)
+          .replace(/'/g, "'");
+      }
+
+      function renderProgress() {
+        const stats = progress.getStats(catalog.length);
+        progressTextEl.textContent = `${stats.completed} / ${stats.total}`;
+        progressPercentEl.textContent = `${stats.percent}%`;
+        progressFillEl.style.width = `${stats.percent}%`;
+      }
+
+      function matchesFilter(tool) {
+        if (currentFilter === "ready" && tool.status !== "ready") return false;
+        if (["1", "2", "3", "4"].includes(currentFilter) && String(tool.level) !== currentFilter) {
+          return false;
+        }
+        if (currentQuery) {
+          const haystack = `${tool.title} ${tool.desc} ${tool.tags.join(" ")} ${tool.num}`.toLowerCase();
+          return haystack.includes(currentQuery);
+        }
+        return true;
+      }
+
+      function renderGrid() {
+        const filtered = catalog.filter(matchesFilter);
+
+        if (filtered.length === 0) {
+          gridEl.innerHTML = "";
+          emptyEl.style.display = "block";
+          return;
+        }
+
+        emptyEl.style.display = "none";
+
+        gridEl.innerHTML = filtered.map((tool) => {
+          const isReady = tool.status === "ready";
+          const isDone = progress.isDone(tool.id);
+          const tagHtml = tool.tags
+            .map((t) => `<span class="tag">#${escapeHtml(t)}</span>`)
+            .join("");
+
+          const statusHtml = !isReady
+            ? `<span class="status-soon">У розробці</span>`
+            : isDone
+              ? `<span class="status-done">[OK] Пройдено -></span>`
+              : `<span class="status-ready">Запустити -></span>`;
+
+          const cardClasses = [
+            "card",
+            isReady ? "card-ready" : "card-locked",
+            isDone ? "card-done" : ""
+          ].join(" ").trim();
+
+          const innerHtml = `
+            <div>
+              <div class="card-top">
+                <span class="card-num">MODULE #${escapeHtml(tool.num)}</span>
+                <span class="badge badge-l${tool.level}">${escapeHtml(tool.levelName)}</span>
+              </div>
+              <h2 class="card-title">${escapeHtml(tool.title)}</h2>
+              <p class="card-desc">${escapeHtml(tool.desc)}</p>
+              <div class="tags">${tagHtml}</div>
+            </div>
+            <div class="card-footer">
+              <span class="card-num">${isReady ? "Доступно" : "Заплановано"}</span>
+              ${statusHtml}
+            </div>
+          `;
+
+          if (isReady) {
+            return `<a href="${escapeHtml(tool.file)}" class="${cardClasses}">${innerHtml}</a>`;
+          }
+          return `<div class="${cardClasses}" aria-disabled="true">${innerHtml}</div>`;
+        }).join("");
+      }
+
+      searchEl.addEventListener("input", (e) => {
+        currentQuery = e.target.value.trim().toLowerCase();
+        renderGrid();
+      });
+
+      filterGroupEl.addEventListener("click", (e) => {
+        const btn = e.target.closest(".filter-btn");
+        if (!btn) return;
+        filterGroupEl.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderGrid();
+      });
+
+      resetBtnEl.addEventListener("click", () => {
+        if (!confirm("Скинути весь локальний прогрес проходження?")) return;
+        progress.reset();
+        renderProgress();
+        renderGrid();
+      });
+
+      renderProgress();
+      renderGrid();
+    })();
+  </script>
+</body>
+</html>
