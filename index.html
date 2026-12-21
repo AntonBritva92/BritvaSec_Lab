@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CyberHygiene Lab - Інтерактивна лабораторія кібербезпеки</title>
@@ -82,13 +83,15 @@
       let currentFilter = "all";
       let currentQuery = "";
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, "&")
-          .replace(/</g, "<")
-          .replace(/>/g, ">")
-          .replace(/"/g, """)
-          .replace(/'/g, "'");
+     function escapeHtml(str) {
+        const map = {
+          "&": "&" + "amp;",
+          "<": "&" + "lt;",
+          ">": "&" + "gt;",
+          '"': "&" + "quot;",
+          "'": "&" + "#39;"
+        };
+        return String(str).replace(/[&<>"']/g, (ch) => map[ch]);
       }
 
       function renderProgress() {
