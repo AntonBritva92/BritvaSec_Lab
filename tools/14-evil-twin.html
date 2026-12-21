@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #14: Фейковий Wi-Fi у кав'ярні (MITM) - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .controls-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .shield-toggle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .shield-toggle:hover { border-color: var(--border-strong); }
+    .shield-toggle.on {
+      border-color: rgba(0, 229, 160, 0.5);
+      background: var(--accent-dim);
+    }
+
+    .st-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 2px; }
+    .st-sub { font-size: 0.76rem; color: var(--text-muted); line-height: 1.35; }
+    .shield-toggle input { width: 19px; height: 19px; min-width: 19px; accent-color: var(--accent); cursor: pointer; }
+
+    .mitm-layout {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Victim Phone */
+    .phone-frame {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .phone-status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .wifi-ssid { color: var(--warn); font-weight: 700; }
+    .vpn-pill {
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.7rem;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .vpn-pill.active {
+      color: var(--accent);
+      border-color: rgba(0, 229, 160, 0.45);
+      background: var(--accent-dim);
+    }
+
+    .phone-body { padding: 16px; }
+    .phone-section-title {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    .action-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .phone-action {
+      text-align: left;
+      padding: 12px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .phone-action:hover { border-color: var(--accent); background: var(--bg-hover); }
+    .pa-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .pa-name { font-size: 0.9rem; font-weight: 600; }
+    .pa-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--info);
+      border: 1px solid var(--border);
+    }
+    .pa-desc { font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; }
+
+    .phone-screen-note {
+      margin-top: 14px;
+      padding: 11px 12px;
+      border-radius: 9px;
+      background: #080d14;
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+      min-height: 60px;
+    }
+
+    /* Attacker Terminal */
+    .term-window {
+      background: #06090f;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .term-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #0e1420;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .term-title { color: var(--danger); font-weight: 700; }
+
+    .loot-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 14px;
+      background: #0a0f18;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+    .loot-cell span { display: block; color: var(--text-muted); font-size: 0.68rem; }
+    .loot-cell strong { font-size: 0.96rem; }
+
+    .packet-log {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 290px;
+      max-height: 430px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+    }
+
+    .pkt-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0d131f;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+    }
+    .pkt-danger { border-left-color: var(--danger); background: rgba(251, 113, 133, 0.06); }
+    .pkt-warn { border-left-color: var(--warn); background: rgba(251, 191, 36, 0.05); }
+    .pkt-safe { border-left-color: var(--accent); background: rgba(0, 229, 160, 0.05); }
+
+    .pkt-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+      font-size: 0.72rem;
+    }
+    .pkt-proto { font-weight: 700; }
+    .pkt-raw {
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+      margin-bottom: 5px;
+    }
+    .pkt-explain {
+      font-family: var(--font-sans);
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      padding-top: 5px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .mission-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .mission-pill {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .mission-pill.done {
+      border-color: rgba(0, 229, 160, 0.45);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 920px) {
+      .controls-bar, .mitm-layout, .mission-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локальна симуляція мережевих пакетів у браузері
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l3">ВПРАВА #14 - Рівень 3: Механіки</span>
+      </div>
+      <h1>Фейковий Wi-Fi у кав'ярні (MITM)</h1>
+      <p>
+        Ти підключився до відкритої точки <code>Free_Coffee_WiFi_5G</code>, яку насправді роздає ноутбук зловмисника за сусіднім столиком (Evil Twin).
+        Перемикай рівні захисту вгорі, тисни дії на телефоні зліва і дивись у реальному часі, що саме перехоплює консоль праворуч.
+      </p>
+    </header>
+
+    <section class="controls-bar">
+      <label class="shield-toggle" id="lblHttps">
+        <div>
+          <div class="st-title">HTTPS (TLS 1.3)</div>
+          <div class="st-sub">Шифрує тіло запиту, паролі й cookies між тобою та сайтом</div>
+        </div>
+        <input type="checkbox" id="optHttps">
+      </label>
+
+      <label class="shield-toggle" id="lblDoh">
+        <div>
+          <div class="st-title">Encrypted DNS (DoH)</div>
+          <div class="st-sub">Ховає DNS-запити доменів від роутера кав'ярні</div>
+        </div>
+        <input type="checkbox" id="optDoh">
+      </label>
+
+      <label class="shield-toggle" id="lblVpn">
+        <div>
+          <div class="st-title">VPN (WireGuard)</div>
+          <div class="st-sub">Загортає весь трафік і метадані в шифрований тунель</div>
+        </div>
+        <input type="checkbox" id="optVpn">
+      </label>
+    </section>
+
+    <div class="mitm-layout">
+      <section class="phone-frame">
+        <div class="phone-status">
+          <span class="wifi-ssid">Wi-Fi: Free_Coffee_WiFi_5G (Open)</span>
+          <span class="vpn-pill" id="vpnBadge">VPN OFF</span>
+        </div>
+
+        <div class="phone-body">
+          <div class="phone-section-title">Дії на смартфоні жертви</div>
+
+          <div class="action-list">
+            <button type="button" class="phone-action" data-action="portal_login">
+              <div class="pa-head">
+                <span class="pa-name">1. Увійти на форум / старий вебпортал</span>
+                <span class="pa-tag">POST /login</span>
+              </div>
+              <div class="pa-desc">Ввід логіна, пароля і отримання session cookie. Перевір без HTTPS, з HTTPS і з VPN.</div>
+            </button>
+
+            <button type="button" class="phone-action" data-action="bank_app">
+              <div class="pa-head">
+                <span class="pa-name">2. Відкрити онлайн-банкінг (HSTS)</span>
+                <span class="pa-tag">TLS 1.3</span>
+              </div>
+              <div class="pa-desc">Сучасні банки примусово вимагають HTTPS. Подивись, що все одно світиться без VPN.</div>
+            </button>
+
+            <button type="button" class="phone-action" data-action="file_dl">
+              <div class="pa-head">
+                <span class="pa-name">3. Завантажити файл / оновлення з сайту</span>
+                <span class="pa-tag">GET /doc.pdf</span>
+              </div>
+              <div class="pa-desc">Перевір, як MITM може підмінити файл на льоту по HTTP і чому TLS ламає цю атаку.</div>
+            </button>
+
+            <button type="button" class="phone-action" data-action="captive">
+              <div class="pa-head">
+                <span class="pa-name">4. «Увійти через Google» для безкоштовного Wi-Fi</span>
+                <span class="pa-tag" style="color: var(--danger);">Captive Portal</span>
+              </div>
+              <div class="pa-desc">Головна загроза публічного Wi-Fi сьогодні: фейкова сторінка авторизації роутера ще ДО запуску VPN.</div>
+            </button>
+          </div>
+
+          <div class="phone-screen-note" id="phoneScreenNote">
+            Підказка: спочатку спробуй дію #1 із вимкненими перемикачами, а потім по черзі вмикай HTTPS та VPN.
+          </div>
+        </div>
+      </section>
+
+     <div>
+        <section class="term-window">
+          <div class="term-bar">
+            <span class="term-title">root@evil-twin:~# mitmproxy --mode transparent -i wlan0</span>
+            <button type="button" class="btn" id="clearLogBtn" style="padding: 4px 10px; font-size: 0.74rem;">
+              Очистити лог
+            </button>
+          </div>
+
+          <div class="loot-bar">
+            <div class="loot-cell">
+              <span>Вкрадено паролів</span>
+              <strong id="lootCreds" style="color: var(--danger);">0</strong>
+            </div>
+            <div class="loot-cell">
+              <span>Витік метаданих (домени)</span>
+              <strong id="lootMeta" style="color: var(--warn);">0</strong>
+            </div>
+            <div class="loot-cell">
+              <span>Зашифрованих пакетів</span>
+              <strong id="lootEnc" style="color: var(--accent);">0</strong>
+            </div>
+          </div>
+
+          <div class="packet-log" id="packetLog"></div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.96rem;">Міні-завдання лабораторії</h2>
+            <span id="missionCount" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent);">0 / 4</span>
+          </div>
+
+          <div class="mission-grid">
+            <div class="mission-pill" id="mHttp">1. Побачити перехоплення пароля (HTTP)</div>
+            <div class="mission-pill" id="mHttps">2. Закрити вміст пакетів через HTTPS</div>
+            <div class="mission-pill" id="mVpn">3. Сховати навіть домени через VPN</div>
+            <div class="mission-pill" id="mCaptive">4. Перевірити пастку Captive Portal</div>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "14-wifi-mitm";
+
+      const optHttps = document.getElementById("optHttps");
+      const optDoh = document.getElementById("optDoh");
+      const optVpn = document.getElementById("optVpn");
+      const lblHttps = document.getElementById("lblHttps");
+      const lblDoh = document.getElementById("lblDoh");
+      const lblVpn = document.getElementById("lblVpn");
+      const vpnBadge = document.getElementById("vpnBadge");
+      const phoneScreenNote = document.getElementById("phoneScreenNote");
+      const packetLog = document.getElementById("packetLog");
+      const clearLogBtn = document.getElementById("clearLogBtn");
+      const lootCredsEl = document.getElementById("lootCreds");
+      const lootMetaEl = document.getElementById("lootMeta");
+      const lootEncEl = document.getElementById("lootEnc");
+      const missionCountEl = document.getElementById("missionCount");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToastEl = document.getElementById("statusToast");
+
+      const missionEls = {
+        http: document.getElementById("mHttp"),
+        https: document.getElementById("mHttps"),
+        vpn: document.getElementById("mVpn"),
+        captive: document.getElementById("mCaptive")
+      };
+
+      const missions = new Set();
+      let lootCreds = 0;
+      let lootMeta = 0;
+      let lootEnc = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToastEl.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToastEl.textContent = ""; }, 3200);
+      }
+
+      function nowTime() {
+        const d = new Date();
+        return d.toTimeString().slice(0, 8);
+      }
+
+      function syncToggleStyles() {
+        lblHttps.classList.toggle("on", optHttps.checked);
+        lblDoh.classList.toggle("on", optDoh.checked);
+        lblVpn.classList.toggle("on", optVpn.checked);
+
+        vpnBadge.textContent = optVpn.checked ? "VPN ON (WireGuard)" : "VPN OFF";
+        vpnBadge.classList.toggle("active", optVpn.checked);
+      }
+
+      function updateCounters() {
+        lootCredsEl.textContent = String(lootCreds);
+        lootMetaEl.textContent = String(lootMeta);
+        lootEncEl.textContent = String(lootEnc);
+
+        missionCountEl.textContent = `${missions.size} / 4`;
+        Object.keys(missionEls).forEach((k) => {
+          missionEls[k].classList.toggle("done", missions.has(k));
+        });
+      }
+
+      function appendPacket(severity, proto, title, raw, explain) {
+        if (packetLog.dataset.empty === "1") {
+          packetLog.innerHTML = "";
+          packetLog.dataset.empty = "0";
+        }
+
+        const card = document.createElement("div");
+        card.className = `pkt-card pkt-${severity}`;
+
+        const meta = document.createElement("div");
+        meta.className = "pkt-meta";
+
+        const left = document.createElement("span");
+        left.className = "pkt-proto";
+        left.style.color = severity === "danger"
+          ? "var(--danger)"
+          : severity === "warn"
+            ? "var(--warn)"
+            : "var(--accent)";
+        left.textContent = `[${proto}] ${title}`;
+
+        const right = document.createElement("span");
+        right.style.color = "var(--text-muted)";
+        right.textContent = nowTime();
+
+        meta.appendChild(left);
+        meta.appendChild(right);
+
+        const rawEl = document.createElement("div");
+        rawEl.className = "pkt-raw";
+        rawEl.textContent = raw;
+
+        const expEl = document.createElement("div");
+        expEl.className = "pkt-explain";
+        expEl.textContent = explain;
+
+        card.appendChild(meta);
+        card.appendChild(rawEl);
+        card.appendChild(expEl);
+
+        packetLog.prepend(card);
+      }
+
+      function setEmptyLog() {
+        packetLog.dataset.empty = "1";
+        packetLog.innerHTML = "";
+        const empty = document.createElement("div");
+        empty.style.color = "var(--text-muted)";
+        empty.textContent = "[*] Evil Twin AP активна (192.168.50.1). Очікування пакетів від жертви (192.168.50.14)...";
+        packetLog.appendChild(empty);
+      }
+
+      function handleAction(action) {
+        const https = optHttps.checked;
+        const doh = optDoh.checked;
+        const vpn = optVpn.checked;
+
+        if (action === "captive") {
+          missions.add("captive");
+          lootCreds++;
+          phoneScreenNote.textContent = "На телефоні виплило системне вікно кав'ярні: «Для безкоштовного Wi-Fi авторизуйтесь через Google». Ти ввів пошту й пароль ще ДО підняття VPN-тунелю.";
+          appendPacket(
+            "danger",
+            "CAPTIVE PORTAL",
+            "Фішинг облікових даних на точці доступу",
+            "POST http://192.168.50.1/wifi-auth-google\nemail=anton.user@gmail.com&pass=MySecretPass2026!\n[!] Жертва сама віддала пароль фейковому порталу роутера.",
+            vpn
+              ? "Навіть із встановленим VPN: поки не пройдено Captive Portal, інтернет заблокований і VPN не може підключитися. Ніколи не вводь паролі від Google/соцмереж на сторінках входу в Wi-Fi!"
+              : "Це найреальніша Wi-Fi-атака сьогодні: ламати HTTPS не потрібно, якщо користувач сам вводить пароль на сторінці роутера."
+          );
+          updateCounters();
+          return;
+        }
+
+        if (vpn) {
+          missions.add("vpn");
+          lootEnc++;
+          const labelMap = {
+            portal_login: "Вхід на вебпортал пройшов всередині тунелю WireGuard.",
+            bank_app: "Банківський трафік захищений подвійно: TLS 1.3 всередині VPN-тунелю.",
+            file_dl: "Завантаження файлу йде через тунель - роутер кав'ярні не бачить ні імені файлу, ні сайту."
+          };
+          phoneScreenNote.textContent = labelMap[action];
+          appendPacket(
+            "safe",
+            "UDP / WIREGUARD",
+            "192.168.50.14:54102 -> 185.199.110.42:51820 (VPN-сервер)",
+            "Encrypted Payload (1 248 bytes): 8f 3a c9 11 0e 7b 94 d2 55 1c a0 9f 44 e1 ...\nDNS: [ПРИХОВАНО В ТУНЕЛІ] | SNI/Домен: [ПРИХОВАНО]",
+            "Зловмисник у кав'ярні бачить лише факт підключення до IP твого VPN-сервера і суцільний зашифрований потік. Він не знає навіть, які сайти ти відкриваєш."
+          );
+          updateCounters();
+          return;
+        }
+
+        if (action === "portal_login") {
+          if (!https) {
+            missions.add("http");
+            lootCreds++;
+            lootMeta++;
+            phoneScreenNote.textContent = "Відкрито http://forum-portal.ua/login (замок у браузері перекреслений). Логін і пароль полетіли відкритим текстом.";
+            appendPacket(
+              "danger",
+              "HTTP PLAINTEXT",
+              "POST http://forum-portal.ua/login -> ПЕРЕХОПЛЕНО!",
+              (doh ? "DNS: [Зашифровано DoH]\n" : "DNS Query: A forum-portal.ua -> 91.204.12.8\n") +
+              "Host: forum-portal.ua\nCookie: PHPSESSID=9a8f11c0e44b2d\nBody: login=anton_k&password=KavaPass2026!",
+              "Критичний витік: без HTTPS зловмисник на роутері читає логін, пароль і сесійну cookie в чистому вигляді."
+            );
+          } else {
+            missions.add("https");
+            lootEnc++;
+            lootMeta++;
+            phoneScreenNote.textContent = "Відкрито https://forum-portal.ua/login (TLS 1.3). Пароль і cookie надійно зашифровані, але домен усе одно видно в TLS SNI.";
+            appendPacket(
+              "warn",
+              "HTTPS / TLS 1.3",
+              "Вміст зашифровано, але видно метадані (SNI)",
+              (doh ? "DNS: [Приховано через DoH]\n" : "DNS Query: A forum-portal.ua (відкритим текстом)\n") +
+              "TLS ClientHello SNI: forum-portal.ua\nApplication Data: 9e 41 0c 77 f2 b8 1a 60 ... [AES-GCM ENCRYPTED]",
+              doh
+                ? "HTTPS захистив пароль, а DoH сховав DNS. Але ім'я сайту все одно засвітилося у відкритому полі TLS SNI (щоб сховати і це - вмикай VPN)."
+                : "Пароль врятовано завдяки HTTPS! Але власник роутера все одно бачить через DNS і SNI, на який сайт ти зайшов."
+            );
+          }
+          updateCounters();
+          return;
+        }
+
+        if (action === "bank_app") {
+          missions.add("https");
+          lootEnc++;
+          lootMeta++;
+          phoneScreenNote.textContent = "Додаток банку ігнорує вимкнений перемикач HTTP: спрацював HSTS / Certificate Pinning, з'єднання завжди йде по TLS 1.3.";
+          appendPacket(
+            "warn",
+            "HTTPS + HSTS",
+            "Спроба MITM-підміни сертифіката відхилена клієнтом",
+            (doh ? "DNS: [Приховано через DoH]\n" : "DNS Query: A api.monobank.ua\n") +
+            "TLS ClientHello SNI: api.monobank.ua\n[!] mitmproxy: клієнт розірвав з'єднання при підміні сертифіката (Cert Pinning / HSTS).\nTraffic: [ENCRYPTED TLS 1.3]",
+            "Міф 2012 року спростовано: у кафе зловмисник НЕ може просто зняти пароль від сучасного банку з повітря. Але без VPN він бачить, що ти користуєшся банкінгом прямо зараз."
+          );
+          updateCounters();
+          return;
+        }
+
+        if (action === "file_dl") {
+          if (!https) {
+            missions.add("http");
+            lootCreds++;
+            phoneScreenNote.textContent = "Ти скачав invoice.pdf по голому HTTP. На льоту роутер непомітно підклав всередину шкідливий інсталятор!";
+            appendPacket(
+              "danger",
+              "HTTP INJECTION",
+              "MITM-підміна файлу на льоту (302 / Payload Swap)",
+              "GET http://old-docs.ua/files/invoice.pdf\n[!] mitmproxy: оригінальний PDF перехоплено -> клієнту віддано trojan_dropper.exe (під виглядом оновлення).",
+              "Небезпека HTTP не лише у підгляданні, а й у підміні: зловмисник може вставити свій JS-код на сторінку або підмінити завантажуваний файл."
+            );
+          } else {
+            missions.add("https");
+            lootEnc++;
+            lootMeta++;
+            phoneScreenNote.textContent = "Файл завантажено по HTTPS. Перевірка цілісності TLS (AEAD) не дала роутеру змінити жодного байта.";
+            appendPacket(
+              "safe",
+              "HTTPS INTEGRITY",
+              "Підміна пакета заблокована (TLS Auth Tag)",
+              "TLS ClientHello SNI: old-docs.ua\n[!] Спроба ін'єкції байтів у потік -> помилка Bad Record MAC, браузер відхилив підробку.",
+              "HTTPS гарантує не лише таємницю, а й цілісність: змінити файл або вставити фішингову форму по дорозі неможливо."
+            );
+          }
+          updateCounters();
+        }
+      }
+
+      document.querySelectorAll(".phone-action").forEach((btn) => {
+        btn.addEventListener("click", () => handleAction(btn.dataset.action));
+      });
+
+      [optHttps, optDoh, optVpn].forEach((el) => {
+        el.addEventListener("change", syncToggleStyles);
+      });
+
+      clearLogBtn.addEventListener("click", () => {
+        setEmptyLog();
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (missions.size < 3) {
+          showToast(`Виконай хоча б 3 міні-завдання (зараз ${missions.size}/4)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { missions: missions.size });
+        }
+        showToast(`[OK] Вправу #14 (${missions.size}/4) збережено у BritvaSec Lab`);
+      });
+
+      syncToggleStyles();
+      setEmptyLog();
+      updateCounters();
+    })();
+  </script>
+</body>
+</html>
