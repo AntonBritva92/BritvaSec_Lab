@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #15: Конструктор бекапів 3-2-1 - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .bkp-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .nodes-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .node-card {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .node-card:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .node-card.selected { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.05); }
+    .node-card.locked { cursor: default; }
+    .node-card.res-ok { border-color: rgba(0, 229, 160, 0.65); background: rgba(0, 229, 160, 0.07); }
+    .node-card.res-lost { border-color: rgba(251, 113, 133, 0.65); background: rgba(251, 113, 133, 0.08); }
+    .node-card.res-warn { border-color: rgba(251, 191, 36, 0.6); background: rgba(251, 191, 36, 0.07); }
+
+    .node-card input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      min-width: 19px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .node-body { flex: 1; }
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+    .node-name { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+    .node-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 7px; }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-tag {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+    }
+    .tag-trap { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .tag-safe { color: var(--accent); border-color: rgba(0, 229, 160, 0.35); }
+
+    .res-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .rb-ok { color: var(--accent); background: rgba(0, 229, 160, 0.14); }
+    .rb-lost { color: var(--danger); background: rgba(251, 113, 133, 0.16); }
+    .rb-warn { color: var(--warn); background: rgba(251, 191, 36, 0.15); }
+
+    .opts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .extra-toggle {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+      cursor: pointer;
+    }
+    .extra-toggle input { width: 17px; height: 17px; accent-color: var(--accent); }
+
+    /* Rule Status */
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .rule-cell {
+      padding: 9px 4px;
+      border-radius: 8px;
+      text-align: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+    .rule-cell strong { display: block; font-size: 1.25rem; color: var(--danger); }
+    .rule-cell span { font-size: 0.67rem; color: var(--text-muted); }
+    .rule-cell.pass { border-color: rgba(0, 229, 160, 0.5); background: var(--accent-dim); }
+    .rule-cell.pass strong { color: var(--accent); }
+
+    /* Disasters */
+    .disaster-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .dis-btn {
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dis-btn:hover { border-color: var(--warn); background: var(--bg-hover); }
+    .dis-btn.active { border-color: var(--info); background: rgba(56, 189, 248, 0.1); }
+    .dis-name { font-size: 0.84rem; font-weight: 600; margin-bottom: 3px; }
+    .dis-state { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted); }
+    .st-ok { color: var(--accent); }
+    .st-lost { color: var(--danger); }
+    .st-warn { color: var(--warn); }
+
+    .outcome-box {
+      margin-top: 12px;
+      padding: 13px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+    .outcome-box.o-ok { border-color: rgba(0, 229, 160, 0.5); }
+    .outcome-box.o-lost { border-color: rgba(251, 113, 133, 0.55); }
+    .outcome-box.o-warn { border-color: rgba(251, 191, 36, 0.55); }
+    .outcome-title { font-weight: 700; font-size: 0.94rem; margin-bottom: 4px; }
+    .outcome-note { color: var(--text-muted); }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 920px) {
+      .bkp-layout, .opts-row, .disaster-grid { grid-template-columns: 1fr; }
+      .rule-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Локальна симуляція у браузері - дані нікуди не передаються
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l3">ВПРАВА #15 - Рівень 3: Механіки</span>
+      </div>
+      <h1>Конструктор бекапів 3-2-1</h1>
+      <p>
+        Розклади критичні дані по носіях і перевір схему на реальних інцидентах. Правило <strong>3-2-1-1-0</strong> допомагає переконатися, що один збій, вірус або втрата доступу не знищать усі копії одночасно.
+      </p>
+    </header>
+
+    <div class="bkp-layout">
+      <main class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;">
+          <h2 style="font-size: 1.02rem;">1. Сконфігуруй свої носії та копії</h2>
+          <button type="button" class="btn" id="clearResultsBtn" style="padding: 5px 10px; font-size: 0.76rem;">
+            Скинути симуляцію
+          </button>
+        </div>
+
+        <div class="nodes-grid" id="nodesGrid"></div>
+
+        <div class="opts-row">
+          <label class="extra-toggle">
+            <input type="checkbox" id="optEncrypt">
+            <span>Шифрувати архіви (напр., Restic / VeraCrypt / AES-256)</span>
+          </label>
+          <label class="extra-toggle">
+            <input type="checkbox" id="optRestoreTest">
+            <span>Регулярна перевірка відновлення (раз на квартал)</span>
+          </label>
+        </div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Відповідність схемі 3-2-1-1-0</h2>
+          <div class="rule-grid" id="ruleGrid"></div>
+          <p id="ruleHint" style="font-size: 0.79rem; color: var(--text-muted); line-height: 1.45;"></p>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.96rem;">2. Запусти катастрофу</h2>
+            <button type="button" class="btn btn-primary" id="runAllBtn" style="padding: 5px 10px; font-size: 0.76rem;">
+              Прогнати всі 6
+            </button>
+          </div>
+          <div class="disaster-grid" id="disasterGrid"></div>
+
+          <div class="outcome-box" id="outcomeBox">
+            <div class="outcome-title" id="outcomeTitle">Обери сценарій вище</div>
+            <div class="outcome-note" id="outcomeNote">
+              Стартова схема навмисно містить типові помилки (диск D:\ і постійно підключений USB). Спробуй спершу запустити «Шифрувальник».
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 8px;">
+            <span style="color: var(--text-muted);">Перевірено сценаріїв:</span>
+            <strong id="testedCounter" style="font-family: var(--font-mono); color: var(--accent);">0 / 6</strong>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="testedBar"></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "15-backup-321";
+
+      const NODES = [
+        {
+          id: "laptop",
+          name: "Основний ноутбук (SSD)",
+          desc: "Робоча система та оригінали документів. Базова точка відліку.",
+          media: "internal",
+          mediaLabel: "Внутрішній SSD",
+          location: "home",
+          locLabel: "Вдома",
+          online: true,
+          immutable: false,
+          isSeparateCopy: true,
+          locked: true
+        },
+        {
+          id: "partition_d",
+          name: "Локальний розділ D:\\ на тому ж SSD",
+          desc: "Типова пастка: окрема літера диска не захищає від збою чи вірусу.",
+          media: "internal",
+          mediaLabel: "Той самий SSD",
+          location: "home",
+          locLabel: "Вдома",
+          online: true,
+          immutable: false,
+          isSeparateCopy: false,
+          trap: true
+        },
+        {
+          id: "usb_live",
+          name: "Зовнішній HDD/SSD (підключений 24/7)",
+          desc: "Постійно змонтований через USB для зручної автосинхронізації.",
+          media: "external",
+          mediaLabel: "Зовнішній диск",
+          location: "home",
+          locLabel: "Вдома",
+          online: true,
+          immutable: false,
+          isSeparateCopy: true,
+          trap: true
+        },
+        {
+          id: "usb_cold",
+          name: "Зовнішній SSD у шафі (Air-gapped)",
+          desc: "Фізично від'єднується від ПК одразу після завершення копіювання.",
+          media: "external",
+          mediaLabel: "Зовнішній диск",
+          location: "home",
+          locLabel: "Вдома",
+          online: false,
+          immutable: true,
+          isSeparateCopy: true,
+          safeHint: "Air-gapped"
+        },
+        {
+          id: "cloud_sync",
+          name: "Синхронізація в хмару А (без версій)",
+          desc: "Google Drive / OneDrive у режимі дзеркала: зміни та видалення дублюються миттєво.",
+          media: "cloud",
+          mediaLabel: "Хмара",
+          location: "cloud_a",
+          locLabel: "Онлайн (Пров. А)",
+          online: true,
+          immutable: false,
+          isSeparateCopy: true
+        },
+        {
+          id: "cloud_ver",
+          name: "Хмара Б (версіонування / Object Lock)",
+          desc: "Окремий акаунт із 2FA та незмінними знімками за останні 30-90 днів.",
+          media: "cloud",
+          mediaLabel: "Хмара",
+          location: "cloud_b",
+          locLabel: "Онлайн (Пров. Б)",
+          online: true,
+          immutable: true,
+          isSeparateCopy: true,
+          safeHint: "Immutable / версії"
+        },
+        {
+          id: "offsite_drive",
+          name: "Холодний диск в іншій локації",
+          desc: "Накопичувач поза межами дому (в офісі, у родичів чи в іншому місті).",
+          media: "external",
+          mediaLabel: "Зовнішній диск",
+          location: "offsite",
+          locLabel: "Поза домом",
+          online: false,
+          immutable: true,
+          isSeparateCopy: true,
+          safeHint: "Offsite + Офлайн"
+        }
+      ];
+
+      const DISASTERS = [
+        {
+          id: "ransomware",
+          name: "Шифрувальник (Ransomware)",
+          evalNode(node) {
+            if (node.online && !node.immutable) {
+              return { status: "lost", badge: "ЗАШИФРОВАНО" };
+            }
+            return { status: "ok", badge: "ВЦІЛІЛО" };
+          },
+          summary(okCount, totalNodes, hasEnc) {
+            if (okCount === 0) {
+              return {
+                cls: "lost",
+                title: "Усі доступні копії зашифровано",
+                note: "Шифрувальник дістається локальних розділів, підключених USB-дисків і папок автосинхронізації. Додай air-gapped диск або хмару з версіонуванням / Object Lock."
+              };
+            }
+            return {
+              cls: "ok",
+              title: `Дані врятовано (цілих копій: ${okCount})`,
+              note: "Ізольовані офлайн-диски та імутабельні знімки переживають шифрування підключених носіїв." + (hasEnc ? "" : " Варто також шифрувати самі бекапи на випадок витоку.")
+            };
+          }
+        },
+        {
+          id: "theft",
+          name: "Крадіжка або поломка ноутбука",
+          evalNode(node) {
+            if (node.id === "laptop" || node.id === "partition_d" || node.id === "usb_live") {
+              return { status: "lost", badge: "ВТРАЧЕНО" };
+            }
+            return { status: "ok", badge: "ВЦІЛІЛО" };
+          },
+          summary(okCount, totalNodes, hasEnc) {
+            if (okCount === 0) {
+              return {
+                cls: "lost",
+                title: "Разом із ноутбуком зникли всі копії",
+                note: "Постійно підключений зовнішній диск часто забирають разом із пристроєм. Тримай хоча б одну копію окремо."
+              };
+            }
+            if (!hasEnc) {
+              return {
+                cls: "warn",
+                title: `Копії збережено (${okCount}), але є ризик витоку`,
+                note: "Дані можна відновити, проте без увімкненого шифрування носіїв стороння особа може прочитати вміст вкрадених дисків."
+              };
+            }
+            return {
+              cls: "ok",
+              title: `Доступ і приватність збережено (цілих копій: ${okCount})`,
+              note: "Дані відновлюються з резервних носіїв, а шифрування ускладнює доступ до інформації на викраденому обладнанні."
+            };
+          }
+        },
+        {
+          id: "cloud_ban",
+          name: "Бан або злам хмарного акаунта",
+          evalNode(node) {
+            if (node.location === "cloud_a") {
+              return { status: "lost", badge: "ЗАБЛОКОВАНО" };
+            }
+            return { status: "ok", badge: "ВЦІЛІЛО" };
+          },
+          summary(okCount, totalNodes, hasEnc, activeNodes) {
+            const hasCloudA = activeNodes.some((n) => n.id === "cloud_sync");
+            if (okCount === 0) {
+              return {
+                cls: "lost",
+                title: "Блокування хмари знищило єдину копію",
+                note: "Залежність від одного провайдера небезпечна - тримай локальні копії або резерв у незалежному акаунті."
+              };
+            }
+            if (!hasCloudA) {
+              return {
+                cls: "ok",
+                title: "Інцидент не зачепив твою схему",
+                note: `Жодні копії не залежали від хмари Провайдера А (цілих копій: ${okCount}).`
+              };
+            }
+            return {
+              cls: "ok",
+              title: `Пережито блокування Провайдера А (цілих: ${okCount})`,
+              note: "Локальні носії або окремий Провайдер Б дозволяють відновити роботу без прив'язки до одного акаунта."
+            };
+          }
+        },
+        {
+          id: "fire",
+          name: "Пожежа / затоплення житла",
+          evalNode(node) {
+            if (node.location === "home") {
+              return { status: "lost", badge: "ЗНИЩЕНО" };
+            }
+            return { status: "ok", badge: "ВЦІЛІЛО" };
+          },
+          summary(okCount) {
+            if (okCount === 0) {
+              return {
+                cls: "lost",
+                title: "Локальна катастрофа знищила все",
+                note: "Навіть air-gapped диск у шафі не переживе знищення приміщення. Саме тому потрібна щонайменше 1 offsite-копія поза домом."
+              };
+            }
+            return {
+              cls: "ok",
+              title: `Дані пережили втрату житла (offsite-копій: ${okCount})`,
+              note: "Географічне розділення (інша адреса або хмара) врятує критичні файли від локальних фізичних інцидентів."
+            };
+          }
+        },
+        {
+          id: "delete",
+          name: "Випадкове видалення тиждень тому",
+          evalNode(node) {
+            if (node.online && !node.immutable) {
+              return { status: "lost", badge: "ПЕРЕЗАПИСАНО" };
+            }
+            return { status: "ok", badge: "ЗБЕРЕЖЕНО" };
+          },
+          summary(okCount) {
+            if (okCount === 0) {
+              return {
+                cls: "lost",
+                title: "Помилку репліковано на всі копії",
+                note: "Синхронізація повторює не лише створення, а й видалення файлів. Рятують історія версій або від'єднаний холодний диск."
+              };
+            }
+            return {
+              cls: "ok",
+              title: `Файл можна повернути (копій із версіями/офлайн: ${okCount})`,
+              note: "Історія версій або офлайн-архів дозволяють відкотитися до стану до помилки."
+            };
+          }
+        },
+        {
+          id: "corrupt",
+          name: "Битий архів при відновленні",
+          evalNode(node, ctx) {
+            if (!ctx.hasRestoreTest) {
+              return { status: "warn", badge: "НЕ ПЕРЕВІРЕНО" };
+            }
+            return { status: "ok", badge: "ПЕРЕВІРЕНО" };
+          },
+          summary(okCount, totalNodes, hasEnc, activeNodes, hasRestoreTest) {
+            if (!hasRestoreTest) {
+              return {
+                cls: "warn",
+                title: "Бекап Шредінгера: цілісність невідома",
+                note: "Без тестового відновлення копія може виявитися пошкодженою, неповною або без забутого пароля в критичний момент."
+              };
+            }
+            return {
+              cls: "ok",
+              title: "Відновлення підтверджено тестом",
+              note: "Регулярна перевірка відкриття архіву на іншому середовищі значно знижує ризик отримати непридатні файли."
+            };
+          }
+        }
+      ];
+
+      const nodesGrid = document.getElementById("nodesGrid");
+      const ruleGrid = document.getElementById("ruleGrid");
+      const ruleHint = document.getElementById("ruleHint");
+      const disasterGrid = document.getElementById("disasterGrid");
+      const outcomeBox = document.getElementById("outcomeBox");
+      const outcomeTitle = document.getElementById("outcomeTitle");
+      const outcomeNote = document.getElementById("outcomeNote");
+      const testedCounter = document.getElementById("testedCounter");
+      const testedBar = document.getElementById("testedBar");
+      const optEncrypt = document.getElementById("optEncrypt");
+      const optRestoreTest = document.getElementById("optRestoreTest");
+      const clearResultsBtn = document.getElementById("clearResultsBtn");
+      const runAllBtn = document.getElementById("runAllBtn");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      const selectedIds = new Set(["laptop", "partition_d", "usb_live"]);
+      const historyMap = {};
+      let activeDisasterId = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3000);
+      }
+
+      function getActiveNodes() {
+        return NODES.filter((n) => selectedIds.has(n.id));
+      }
+
+      function evaluateDisaster(disId) {
+        const dis = DISASTERS.find((d) => d.id === disId);
+        const activeNodes = getActiveNodes();
+        const ctx = { hasRestoreTest: optRestoreTest.checked };
+        const nodeStates = {};
+        let okCount = 0;
+
+        activeNodes.forEach((n) => {
+          const ev = dis.evalNode(n, ctx);
+          nodeStates[n.id] = ev;
+          if (ev.status === "ok") okCount++;
+        });
+
+        const uniqueOkCount = activeNodes.filter((n) => n.isSeparateCopy && nodeStates[n.id].status === "ok").length;
+        const summary = dis.summary(uniqueOkCount, activeNodes.length, optEncrypt.checked, activeNodes, optRestoreTest.checked);
+        return { nodeStates, summary };
+      }
+
+      function renderRuleStatus() {
+        const active = getActiveNodes();
+        const realCopies = active.filter((n) => n.isSeparateCopy);
+        const mediaSet = new Set(realCopies.map((n) => n.media));
+        const offsiteCount = realCopies.filter((n) => n.location !== "home").length;
+        const airgapCount = realCopies.filter((n) => !n.online || n.immutable).length;
+        const errCount = optRestoreTest.checked ? 0 : 1;
+
+        const cells = [
+          { num: realCopies.length, lbl: "3 копії", pass: realCopies.length >= 3 },
+          { num: mediaSet.size, lbl: "2 носії", pass: mediaSet.size >= 2 },
+          { num: offsiteCount, lbl: "1 offsite", pass: offsiteCount >= 1 },
+          { num: airgapCount, lbl: "1 офлайн", pass: airgapCount >= 1 },
+          { num: errCount, lbl: "0 помилок", pass: errCount === 0 }
+        ];
+
+        ruleGrid.innerHTML = "";
+        cells.forEach((c) => {
+          const div = document.createElement("div");
+          div.className = "rule-cell" + (c.pass ? " pass" : "");
+          const strong = document.createElement("strong");
+          strong.textContent = String(c.num);
+          const span = document.createElement("span");
+          span.textContent = c.lbl;
+          div.appendChild(strong);
+          div.appendChild(span);
+          ruleGrid.appendChild(div);
+        });
+
+        const passedAll = cells.every((c) => c.pass);
+        if (passedAll) {
+          ruleHint.textContent = "Схема відповідає сучасному стандарту 3-2-1-1-0 і закриває більшість побутових та кіберінцидентів.";
+          ruleHint.style.color = "var(--accent)";
+        } else {
+          const notes = [];
+          if (selectedIds.has("partition_d")) notes.push("розділ D:\\ не рахується окремою копією");
+          if (realCopies.length < 3) notes.push("бракує незалежних копій");
+          if (offsiteCount < 1) notes.push("немає копії поза домом");
+          if (airgapCount < 1) notes.push("немає офлайн/імутабельної копії");
+          if (!optRestoreTest.checked) notes.push("відновлення не перевірене");
+          ruleHint.textContent = "Зони ризику: " + notes.join(", ") + ".";
+          ruleHint.style.color = "var(--text-muted)";
+        }
+      }
+
+      function renderNodes(nodeStates) {
+        nodesGrid.innerHTML = "";
+        NODES.forEach((n) => {
+          const isSel = selectedIds.has(n.id);
+          const res = nodeStates && isSel ? nodeStates[n.id] : null;
+
+          const label = document.createElement("label");
+          let cls = "node-card";
+          if (n.locked) cls += " locked";
+          if (res) cls += ` res-${res.status}`;
+          else if (isSel) cls += " selected";
+          label.className = cls;
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = isSel;
+          cb.disabled = Boolean(n.locked);
+          cb.addEventListener("change", () => {
+            if (cb.checked) selectedIds.add(n.id);
+            else selectedIds.delete(n.id);
+            renderRuleStatus();
+            if (activeDisasterId) {
+              runDisaster(activeDisasterId, false);
+            } else {
+              renderNodes(null);
+            }
+          });
+
+          const body = document.createElement("div");
+          body.className = "node-body";
+
+          const top = document.createElement("div");
+          top.className = "node-top";
+          const name = document.createElement("span");
+          name.className = "node-name";
+          name.textContent = n.name;
+          top.appendChild(name);
+
+          if (res) {
+            const rb = document.createElement("span");
+            rb.className = `res-badge rb-${res.status}`;
+            rb.textContent = res.badge;
+            top.appendChild(rb);
+          }
+
+          const desc = document.createElement("div");
+          desc.className = "node-desc";
+          desc.textContent = n.desc;
+
+          const tags = document.createElement("div");
+          tags.className = "tag-row";
+          const t1 = document.createElement("span");
+          t1.className = "mini-tag";
+          t1.textContent = n.mediaLabel;
+          const t2 = document.createElement("span");
+          t2.className = "mini-tag";
+          t2.textContent = n.locLabel;
+          tags.appendChild(t1);
+          tags.appendChild(t2);
+
+          if (n.trap) {
+            const t3 = document.createElement("span");
+            t3.className = "mini-tag tag-trap";
+            t3.textContent = "Пастка";
+            tags.appendChild(t3);
+          } else if (n.safeHint) {
+            const t3 = document.createElement("span");
+            t3.className = "mini-tag tag-safe";
+            t3.textContent = n.safeHint;
+            tags.appendChild(t3);
+          }
+
+          body.appendChild(top);
+          body.appendChild(desc);
+          body.appendChild(tags);
+          label.appendChild(cb);
+          label.appendChild(body);
+          nodesGrid.appendChild(label);
+        });
+      }
+
+      function renderDisasters() {
+        disasterGrid.innerHTML = "";
+        DISASTERS.forEach((d) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dis-btn" + (d.id === activeDisasterId ? " active" : "");
+
+          const nm = document.createElement("div");
+          nm.className = "dis-name";
+          nm.textContent = d.name;
+
+          const st = document.createElement("div");
+          const h = historyMap[d.id];
+          if (h === "ok") {
+            st.className = "dis-state st-ok";
+            st.textContent = "[OK] Вціліло";
+          } else if (h === "lost") {
+            st.className = "dis-state st-lost";
+            st.textContent = "[X] Втрата";
+          } else if (h === "warn") {
+            st.className = "dis-state st-warn";
+            st.textContent = "[!] Ризик";
+          } else {
+            st.className = "dis-state";
+            st.textContent = "Не запущено";
+          }
+
+          btn.appendChild(nm);
+          btn.appendChild(st);
+          btn.addEventListener("click", () => runDisaster(d.id, true));
+          disasterGrid.appendChild(btn);
+        });
+
+        const cnt = Object.keys(historyMap).length;
+        testedCounter.textContent = `${cnt} / ${DISASTERS.length}`;
+        testedBar.style.width = `${Math.round((cnt / DISASTERS.length) * 100)}%`;
+      }
+
+      function runDisaster(disId, recordHistory) {
+        activeDisasterId = disId;
+        const { nodeStates, summary } = evaluateDisaster(disId);
+        if (recordHistory) historyMap[disId] = summary.cls;
+
+        outcomeBox.className = `outcome-box o-${summary.cls}`;
+        outcomeTitle.textContent = summary.title;
+        outcomeTitle.style.color = summary.cls === "ok"
+          ? "var(--accent)"
+          : summary.cls === "warn" ? "var(--warn)" : "var(--danger)";
+        outcomeNote.textContent = summary.note;
+
+        renderNodes(nodeStates);
+        renderDisasters();
+      }
+
+      runAllBtn.addEventListener("click", () => {
+        DISASTERS.forEach((d) => {
+          const ev = evaluateDisaster(d.id);
+          historyMap[d.id] = ev.summary.cls;
+        });
+        runDisaster(activeDisasterId || "ransomware", true);
+        showToast("[OK] Усі 6 сценаріїв перевірено");
+      });
+
+      clearResultsBtn.addEventListener("click", () => {
+        activeDisasterId = null;
+        Object.keys(historyMap).forEach((k) => delete historyMap[k]);
+        outcomeBox.className = "outcome-box";
+        outcomeTitle.textContent = "Обери сценарій вище";
+        outcomeTitle.style.color = "var(--text)";
+        outcomeNote.textContent = "Симуляцію скинуто. Зміни набір носіїв і запусти катастрофи знову.";
+        renderNodes(null);
+        renderDisasters();
+      });
+
+      [optEncrypt, optRestoreTest].forEach((el) => {
+        el.addEventListener("change", () => {
+          renderRuleStatus();
+          if (activeDisasterId) runDisaster(activeDisasterId, false);
+        });
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        const cnt = Object.keys(historyMap).length;
+        if (cnt < 3) {
+          showToast(`Запусти хоча б 3 катастрофи (зараз ${cnt}/3)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { tested: cnt, copies: selectedIds.size });
+        }
+        showToast(`[OK] Вправу #15 (${cnt}/6) збережено у BritvaSec Lab`);
+      });
+
+      renderRuleStatus();
+      renderNodes(null);
+      renderDisasters();
+    })();
+  </script>
+</body>
+</html>
