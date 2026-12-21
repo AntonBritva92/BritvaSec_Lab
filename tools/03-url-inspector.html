@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #03: «Рентген» посилань (URL Inspector) - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header {
+      margin-bottom: 24px;
+    }
+
+    .tool-header h1 {
+      font-size: 1.65rem;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .tool-header p {
+      color: var(--text-muted);
+      max-width: 760px;
+      font-size: 0.94rem;
+    }
+
+    .input-panel {
+      margin-bottom: 20px;
+    }
+
+    .url-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .url-input {
+      flex: 1 1 320px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .url-input:focus {
+      border-color: var(--accent);
+    }
+
+    .presets-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .inspector-layout {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .xray-box {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      line-height: 1.75;
+      word-break: break-all;
+      margin-bottom: 16px;
+    }
+
+    .seg {
+      display: inline;
+      padding: 2px 4px;
+      border-radius: 4px;
+      margin: 0 1px;
+    }
+
+    .seg-proto-ok { color: var(--accent); background: rgba(0, 229, 160, 0.12); }
+    .seg-proto-bad { color: var(--danger); background: rgba(251, 113, 133, 0.18); font-weight: 700; }
+    .seg-userinfo { color: var(--danger); background: rgba(251, 113, 133, 0.22); border: 1px dashed var(--danger); font-weight: 700; }
+    .seg-sub { color: var(--warn); background: rgba(251, 191, 36, 0.12); }
+    .seg-root { color: #06130e; background: var(--accent); font-weight: 700; padding: 2px 6px; }
+    .seg-root-bad { color: #190409; background: var(--danger); font-weight: 700; padding: 2px 6px; }
+    .seg-port { color: var(--info); background: rgba(56, 189, 248, 0.14); }
+    .seg-path { color: var(--text); background: rgba(147, 164, 189, 0.1); }
+    .seg-query { color: var(--info); background: rgba(56, 189, 248, 0.1); }
+    .seg-hash { color: var(--text-muted); }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .parts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    .parts-table tr {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .parts-table tr:last-child {
+      border-bottom: none;
+    }
+
+    .parts-table th {
+      text-align: left;
+      padding: 10px 10px 10px 0;
+      color: var(--text-muted);
+      font-weight: 500;
+      width: 34%;
+      vertical-align: top;
+    }
+
+    .parts-table td {
+      padding: 10px 0;
+      font-family: var(--font-mono);
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    .param-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .param-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .param-tracker {
+      border-color: rgba(251, 191, 36, 0.4);
+      background: rgba(251, 191, 36, 0.06);
+    }
+
+    .param-tag {
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .tag-tracker {
+      color: var(--warn);
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .tag-normal {
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      border-color: var(--border);
+    }
+
+    .verdict-box {
+      border-radius: 10px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      margin-bottom: 14px;
+    }
+
+    .verdict-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .verdict-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .flag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .flag-card {
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+    }
+
+    .flag-card.sev-warn {
+      border-left-color: var(--warn);
+    }
+
+    .flag-card.sev-info {
+      border-left-color: var(--info);
+    }
+
+    .flag-card.sev-ok {
+      border-left-color: var(--accent);
+    }
+
+    .flag-head {
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .flag-body {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .clean-url-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid rgba(0, 229, 160, 0.35);
+    }
+
+    .clean-url-val {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      word-break: break-all;
+      margin: 6px 0 10px;
+    }
+
+    .error-msg {
+      padding: 14px;
+      border-radius: 8px;
+      background: rgba(251, 113, 133, 0.1);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      color: var(--danger);
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 900px) {
+      .inspector-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Тільки статичний розбір тексту - жодного переходу чи запиту за посиланням
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l1">ВПРАВА #03 - Рівень 1: База</span>
+      </div>
+      <h1>«Рентген» посилань (URL Inspector)</h1>
+      <p>
+        Встав підозрілий лінк із SMS, Telegram чи пошти або протестуй готові фішингові пастки нижче.
+        Інструмент розкладе адресу на частини, підсвітить <strong>реальний домен</strong>, на який ти насправді потрапиш, знайде підмінені літери та виріже рекламні трекери.
+      </p>
+    </header>
+
+    <section class="panel input-panel">
+      <form class="url-form" id="urlForm">
+        <input
+          type="text"
+          id="urlInput"
+          class="url-input"
+          placeholder="Встав сюди посилання, наприклад: https://privat24.ua.verify-auth.xyz/login"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button type="submit" class="btn btn-primary">Просвітити URL</button>
+        <button type="button" class="btn" id="clearBtn">Очистити</button>
+      </form>
+
+      <div class="presets-label">Або клікни готовий приклад, щоб побачити типові трюки зловмисників:</div>
+      <div class="presets-row" id="presetsRow"></div>
+    </section>
+
+    <div id="errorBox" class="error-msg hidden"></div>
+
+    <div id="resultLayout" class="inspector-layout hidden">
+      <main style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px;">
+            Візуальний рентген адреси (неклікабельно - безпечно):
+          </div>
+          <div class="xray-box" id="xrayBox"></div>
+
+          <div class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background: var(--accent);"></span>Справжній домен (куди йде запит)</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--warn);"></span>Піддомен (можна вигадати будь-який)</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--danger);"></span>Критична аномалія / @-обман</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--info);"></span>Параметри / трекери</span>
+          </div>
+
+          <table class="parts-table">
+            <tbody id="partsBody"></tbody>
+          </table>
+        </section>
+
+        <section class="panel" id="paramsPanel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <h2 style="font-size: 0.96rem;">Параметри запиту та трекери</h2>
+            <span id="paramsSummary" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);"></span>
+          </div>
+          <div id="paramsList" class="param-list"></div>
+
+          <div id="cleanUrlBox" class="clean-url-box hidden">
+            <div style="font-size: 0.82rem; font-weight: 600;">Очищене посилання (без рекламних трекерів):</div>
+            <div class="clean-url-val" id="cleanUrlVal"></div>
+            <button type="button" class="btn" id="copyCleanBtn" style="padding: 6px 12px; font-size: 0.82rem;">
+              Скопіювати чистий URL
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div class="verdict-box" id="verdictBox">
+            <div class="verdict-title" id="verdictTitle"></div>
+            <div class="verdict-sub" id="verdictSub"></div>
+          </div>
+
+          <div style="font-size: 0.92rem; font-weight: 600; margin-bottom: 10px;">
+            Виявлені сигнали (<span id="flagsCount">0</span>):
+          </div>
+          <div id="flagsList" class="flag-list"></div>
+        </section>
+
+        <section class="panel">
+          <div style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 12px;">
+            Просвічено посилань за сесію: <strong id="inspectedCount" style="color: var(--text); font-family: var(--font-mono);">0</strong>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "03-url-inspector";
+
+      // Приклади для тесту (у третьому прикладі літера "а" в monobаnk - кирилична U+0430!)
+      const PRESETS = [
+        {
+          label: "Фейк Приват24 (піддомен)",
+          url: "https://privat24.ua.verify-card-2026.xyz/auth/confirm?utm_source=sms&utm_campaign=urgent"
+        },
+        {
+          label: "Трюк із символом @ (Дія)",
+          url: "https://diia.gov.ua:443@help-payout-ua.top/claim/bonus"
+        },
+        {
+          label: "Підміна літери (Punycode)",
+          url: "https://monob\u0430nk.ua/security/unlock"
+        },
+        {
+          label: "IP + файл .exe (Нова Пошта)",
+          url: "http://185.220.101.42:8080/novaposhta/nakladna_2026.pdf.exe"
+        },
+        {
+          label: "Скорочувач + трекери",
+          url: "https://bit.ly/3xDemoLink?utm_source=telegram&utm_medium=channel&fbclid=IwAR29x88123&redirect=https://evil-login.site"
+        },
+        {
+          label: "Чистий легітимний лінк",
+          url: "https://diia.gov.ua/services/gromadyanam"
+        }
+      ];
+
+      const MULTI_PART_TLDS = new Set([
+        "com.ua", "gov.ua", "org.ua", "net.ua", "edu.ua", "in.ua",
+        "kiev.ua", "kyiv.ua", "lviv.ua", "dp.ua", "kh.ua", "od.ua",
+        "co.uk", "org.uk", "gov.uk", "com.pl", "net.pl", "org.pl",
+        "com.au", "co.jp", "com.br", "com.tr"
+      ]);
+
+      const SUSPICIOUS_TLDS = new Set([
+        "xyz", "top", "click", "loan", "buzz", "tk", "ml", "ga", "cf", "gq",
+        "cfd", "icu", "vip", "work", "rest", "surf", "monster", "ru", "su", "xn--p1ai"
+      ]);
+
+      const SHORTENERS = new Set([
+        "bit.ly", "tinyurl.com", "t.co", "cutt.ly", "rb.gy", "is.gd",
+        "goo.gl", "shorturl.at", "clck.ru", "ow.ly", "buff.ly", "rebrand.ly"
+      ]);
+
+      const BRANDS = [
+        { name: "privat24", domains: ["privat24.ua", "privatbank.ua"] },
+        { name: "privatbank", domains: ["privatbank.ua", "privat24.ua"] },
+        { name: "monobank", domains: ["monobank.ua", "monobank.com.ua"] },
+        { name: "oschad", domains: ["oschadbank.ua"] },
+        { name: "diia", domains: ["diia.gov.ua"] },
+        { name: "novaposhta", domains: ["novaposhta.ua", "novapost.com"] },
+        { name: "ukrposhta", domains: ["ukrposhta.ua"] },
+        { name: "telegram", domains: ["telegram.org", "t.me"] },
+        { name: "google", domains: ["google.com", "google.com.ua", "gmail.com"] },
+        { name: "apple", domains: ["apple.com", "icloud.com"] },
+        { name: "microsoft", domains: ["microsoft.com", "live.com", "office.com"] },
+        { name: "paypal", domains: ["paypal.com"] },
+        { name: "binance", domains: ["binance.com"] },
+        { name: "olx", domains: ["olx.ua"] }
+      ];
+
+      const TRACKING_PARAMS = new Set([
+        "fbclid", "gclid", "dclid", "msclkid", "yclid", "twclid", "ttclid",
+        "igshid", "mc_cid", "mc_eid", "ref", "ref_src", "si", "s", "spm",
+        "vero_id", "_hsenc", "_hsmi", "mkt_tok"
+      ]);
+
+      const DANGEROUS_EXTS = [
+        ".exe", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".msi",
+        ".apk", ".lnk", ".iso", ".img", ".hta", ".jar", ".zip", ".rar", ".7z"
+      ];
+
+      // DOM
+      const urlForm = document.getElementById("urlForm");
+      const urlInput = document.getElementById("urlInput");
+      const clearBtn = document.getElementById("clearBtn");
+      const presetsRow = document.getElementById("presetsRow");
+      const errorBox = document.getElementById("errorBox");
+      const resultLayout = document.getElementById("resultLayout");
+      const xrayBox = document.getElementById("xrayBox");
+      const partsBody = document.getElementById("partsBody");
+      const paramsSummary = document.getElementById("paramsSummary");
+      const paramsList = document.getElementById("paramsList");
+      const cleanUrlBox = document.getElementById("cleanUrlBox");
+      const cleanUrlVal = document.getElementById("cleanUrlVal");
+      const copyCleanBtn = document.getElementById("copyCleanBtn");
+      const verdictBox = document.getElementById("verdictBox");
+      const verdictTitle = document.getElementById("verdictTitle");
+      const verdictSub = document.getElementById("verdictSub");
+      const flagsCount = document.getElementById("flagsCount");
+      const flagsList = document.getElementById("flagsList");
+      const inspectedCountEl = document.getElementById("inspectedCount");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let inspectedCount = 0;
+      let lastCleanUrl = "";
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          statusToast.textContent = "";
+        }, 3000);
+      }
+
+      function isIpAddress(host) {
+        const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+        if (ipv4.test(host)) return true;
+        if (host.startsWith("[") && host.endsWith("]")) return true;
+        return false;
+      }
+
+      function splitDomain(hostname) {
+        const cleanHost = hostname.toLowerCase().replace(/\.$/, "");
+        if (isIpAddress(cleanHost)) {
+          return { isIp: true, subdomain: "", rootDomain: cleanHost, tld: "" };
+        }
+        const parts = cleanHost.split(".");
+        if (parts.length <= 1) {
+          return { isIp: false, subdomain: "", rootDomain: cleanHost, tld: "" };
+        }
+        const lastTwo = parts.slice(-2).join(".");
+        if (MULTI_PART_TLDS.has(lastTwo) && parts.length >= 3) {
+          return {
+            isIp: false,
+            subdomain: parts.slice(0, -3).join("."),
+            rootDomain: parts.slice(-3).join("."),
+            tld: lastTwo
+          };
+        }
+        return {
+          isIp: false,
+          subdomain: parts.slice(0, -2).join("."),
+          rootDomain: lastTwo,
+          tld: parts[parts.length - 1]
+        };
+      }
+
+      function extractRawHost(rawStr) {
+        const match = rawStr.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]+)/);
+        if (!match) return "";
+        let authority = match[1];
+        const atIdx = authority.lastIndexOf("@");
+        if (atIdx !== -1) authority = authority.slice(atIdx + 1);
+        return authority.split(":")[0];
+      }
+
+      function isTrackingKey(key) {
+        const lower = key.toLowerCase();
+        return lower.startsWith("utm_") || TRACKING_PARAMS.has(lower);
+      }
+
+      function appendSegment(parent, text, className) {
+        if (!text) return;
+        const span = document.createElement("span");
+        span.className = className ? `seg ${className}` : "";
+        span.textContent = text;
+        parent.appendChild(span);
+      }
+
+      function addTableRow(label, value, highlightColor) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = label;
+        const td = document.createElement("td");
+        td.textContent = value;
+        if (highlightColor) td.style.color = highlightColor;
+        tr.appendChild(th);
+        tr.appendChild(td);
+        partsBody.appendChild(tr);
+      }
+
+      function inspectUrl(rawInput) {
+        const trimmed = rawInput.trim();
+        errorBox.classList.add("hidden");
+
+        if (!trimmed) {
+          errorBox.textContent = "Встав посилання в поле вище або вибери один із готових прикладів.";
+          errorBox.classList.remove("hidden");
+          resultLayout.classList.add("hidden");
+          return;
+        }
+
+        // Окрема перевірка небезпечних псевдопротоколів (XSS)
+        if (/^(javascript|data|vbscript):/i.test(trimmed)) {
+          resultLayout.classList.remove("hidden");
+          xrayBox.innerHTML = "";
+          appendSegment(xrayBox, trimmed, "seg-proto-bad");
+          partsBody.innerHTML = "";
+          addTableRow("Тип схеми", trimmed.split(":")[0].toLowerCase() + ":", "var(--danger)");
+          addTableRow("Статус", "Виконання коду замість переходу на сайт", "var(--danger)");
+          paramsList.innerHTML = "";
+          paramsSummary.textContent = "0 параметрів";
+          cleanUrlBox.classList.add("hidden");
+
+          renderFlags([
+            {
+              severity: "danger",
+              score: 5,
+              title: "Небезпечна схема виконання коду (XSS / Data URI)",
+              body: "Це взагалі не вебадреса. Посилання з javascript: або data: використовуються для виконання довільного коду або фішингу прямо в браузері. Ніколи не запускай такі рядки."
+            }
+          ]);
+          incrementCounter();
+          return;
+        }
+
+        let normalized = trimmed;
+        let assumedProtocol = false;
+        if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(normalized)) {
+          normalized = "https://" + normalized;
+          assumedProtocol = true;
+        }
+
+        let parsed;
+        try {
+          parsed = new URL(normalized);
+        } catch (err) {
+          errorBox.textContent = "Не вдалося розпізнати коректний URL. Перевір, чи немає зайвих пробілів або зламаного синтаксису.";
+          errorBox.classList.remove("hidden");
+          resultLayout.classList.add("hidden");
+          return;
+        }
+
+        const rawHost = extractRawHost(normalized);
+        const domainInfo = splitDomain(parsed.hostname);
+        const flags = [];
+
+        // 1. Протокол
+        if (assumedProtocol) {
+          flags.push({
+            severity: "info",
+            score: 0,
+            title: "Протокол не був вказаний у тексті",
+            body: "Для розбору додано https://, але в реальному житті перевіряй, чи сайт справді підтримує шифрування."
+          });
+        } else if (parsed.protocol === "http:") {
+          flags.push({
+            severity: "warn",
+            score: 2,
+            title: "Незашифроване з'єднання (HTTP)",
+            body: "Дані передаються відкритим текстом. Жоден сучасний банк, пошта чи держсервіс не працює по HTTP без HTTPS."
+          });
+        }
+
+        // 2. Трюк з @ (userinfo)
+        const hasUserInfo = Boolean(parsed.username || parsed.password);
+        if (hasUserInfo) {
+          const fakePart = parsed.username + (parsed.password ? ":" + parsed.password : "");
+          flags.push({
+            severity: "danger",
+            score: 4,
+            title: "Класичний обман через символ @ (Userinfo)",
+            body: `Усе, що стоїть до @ («${fakePart}»), браузер сприймає як логін, а не сайт. Реальний сервер, куди ти потрапиш: ${domainInfo.rootDomain}.`
+          });
+        }
+
+        // 3. Punycode / Homograph (підміна символів)
+        const hasNonAsciiHost = /[^\x00-\x7F]/.test(rawHost);
+        const hasPunycode = parsed.hostname.includes("xn--");
+        if (hasNonAsciiHost || hasPunycode) {
+          const nonAsciiChars = Array.from(new Set(rawHost.match(/[^\x00-\x7F]/g) || []));
+          const charHint = nonAsciiChars.length > 0
+            ? `Виявлено нелатинські символи у домені: «${nonAsciiChars.join("», «")}». `
+            : "";
+          flags.push({
+            severity: "danger",
+            score: 4,
+            title: "Punycode / підміна схожих літер (IDN Homograph)",
+            body: `${charHint}Насправді браузер перетворює цей домен на технічний вигляд ${parsed.hostname}. Так зловмисники маскують кириличну «а» чи «о» під відомий бренд.`
+          });
+        }
+
+        // 4. Пряма IP-адреса
+        if (domainInfo.isIp) {
+          flags.push({
+            severity: "danger",
+            score: 4,
+            title: "Посилання веде на голий IP замість домену",
+            body: `Замість імені сайту вказано IP-адресу (${domainInfo.rootDomain}). Легітимні сервіси для звичайних користувачів так не працюють - це часта ознака фішингу або роздачі шкідливого ПЗ.`
+          });
+        }
+
+        // 5. Нестандартний порт
+        if (parsed.port && !["80", "443"].includes(parsed.port)) {
+          flags.push({
+            severity: "warn",
+            score: 2,
+            title: `Нестандартний мережевий порт (:${parsed.port})`,
+            body: "Звичайні вебсайти працюють на стандартних портах 80/443. Нестандартний порт часто вказує на тимчасовий або зламаний сервер."
+          });
+        }
+
+        // 6. Підробка бренду в піддомені або шляху
+        const subAndPath = (domainInfo.subdomain + " " + parsed.pathname).toLowerCase();
+        BRANDS.forEach((brand) => {
+          const isOfficial = brand.domains.includes(domainInfo.rootDomain);
+          if (!isOfficial && subAndPath.includes(brand.name)) {
+            flags.push({
+              severity: "danger",
+              score: 4,
+              title: `Імітація бренду «${brand.name}» на чужому домені`,
+              body: `Слово «${brand.name}» запхали в піддомен або шлях для відволікання уваги, але реальний власник сайту - домен ${domainInfo.rootDomain}. Офіційні домени: ${brand.domains.join(", ")}.`
+            });
+          }
+        });
+
+        // 7. Підозріла доменна зона (TLD)
+        if (!domainInfo.isIp && SUSPICIOUS_TLDS.has(domainInfo.tld)) {
+          flags.push({
+            severity: "warn",
+            score: 2,
+            title: `Доменна зона підвищеного ризику (.${domainInfo.tld})`,
+            body: "Цю зону масово використовують для одноразових фішингових кампаній через дешеву або безкоштовну реєстрацію (або вона належить державі-агресору)."
+          });
+        }
+
+        // 8. Скорочувач посилань
+        if (SHORTENERS.has(domainInfo.rootDomain)) {
+          flags.push({
+            severity: "warn",
+            score: 2,
+            title: `Скорочувач посилань (${domainInfo.rootDomain})`,
+            body: "Короткий лінк ховає справжню фінальну адресу. Перед кліком на такі посилання від незнайомців перевіряй їх через сервіси розгортання (наприклад, checkshorturl) у пісочниці."
+          });
+        }
+
+        // 9. Багато піддоменів
+        const subDepth = domainInfo.subdomain ? domainInfo.subdomain.split(".").length : 0;
+        if (subDepth >= 2) {
+          flags.push({
+            severity: "warn",
+            score: 1,
+            title: `Глибока вкладеність піддоменів (${subDepth} рівні)`,
+            body: `Піддомени («${domainInfo.subdomain}») власник кореневого домену може створювати які завгодно безкоштовно. Завжди читай домен справа наліво перед першим слешем.`
+          });
+        }
+
+        // 10. Небезпечне розширення файлу у шляху
+        const lowerPath = parsed.pathname.toLowerCase();
+        const foundExt = DANGEROUS_EXTS.find((ext) => lowerPath.endsWith(ext));
+        if (foundExt) {
+          const isDoubleExt = /\.(pdf|doc|docx|xls|xlsx|jpg|png)\.(exe|scr|bat|lnk|js|vbs|apk)$/i.test(lowerPath);
+          flags.push({
+            severity: "danger",
+            score: 4,
+            title: isDoubleExt
+              ? `Маскування під документ із подвійним розширенням (${foundExt})`
+              : `Пряме посилання на виконуваний файл або архів (${foundExt})`,
+            body: isDoubleExt
+              ? "Класичний трюк: файл називається як PDF чи документ, але насправді це програма для запуску. Відкриття заразить пристрій."
+              : "Посилання веде безпосередньо на файл, який може містити інфостілер або троян."
+          });
+        }
+
+        // 11. Open Redirect у параметрах + трекери
+        const params = Array.from(parsed.searchParams.entries());
+        let trackerCount = 0;
+        let hasNestedUrl = false;
+        const cleanUrlObj = new URL(parsed.toString());
+
+        params.forEach(([key, val]) => {
+          if (isTrackingKey(key)) {
+            trackerCount++;
+            cleanUrlObj.searchParams.delete(key);
+          }
+          if (/https?:\/\//i.test(val) || /^\/\/[a-z0-9]/i.test(val)) {
+            hasNestedUrl = true;
+          }
+        });
+
+        if (hasNestedUrl) {
+          flags.push({
+            severity: "warn",
+            score: 2,
+            title: "Вкладене перенаправлення (Open Redirect) у параметрах",
+            body: "Всередині параметрів знайдено ще одну вебадресу. Після переходу тебе може автоматично перекинути зовсім на інший сайт."
+          });
+        }
+
+        if (trackerCount > 0) {
+          flags.push({
+            severity: "info",
+            score: 0,
+            title: `Знайдено рекламні трекери (${trackerCount} шт.)`,
+            body: "Це не вірус, але параметри на кшталт utm_* чи fbclid передають сайтам, звідки саме ти прийшов. Зліва згенеровано чистий варіант лінка."
+          });
+        }
+
+        // Рендер X-Ray
+        const totalDanger = flags.some((f) => f.severity === "danger");
+        xrayBox.innerHTML = "";
+        appendSegment(
+          xrayBox,
+          parsed.protocol + "//",
+          parsed.protocol === "https:" ? "seg-proto-ok" : "seg-proto-bad"
+        );
+        if (hasUserInfo) {
+          const uiText = parsed.username + (parsed.password ? ":" + parsed.password : "") + "@";
+          appendSegment(xrayBox, uiText, "seg-userinfo");
+        }
+        if (domainInfo.subdomain) {
+          appendSegment(xrayBox, domainInfo.subdomain + ".", "seg-sub");
+        }
+        appendSegment(
+          xrayBox,
+          domainInfo.rootDomain,
+          totalDanger || domainInfo.isIp ? "seg-root-bad" : "seg-root"
+        );
+        if (parsed.port) {
+          appendSegment(xrayBox, ":" + parsed.port, "seg-port");
+        }
+        if (parsed.pathname && parsed.pathname !== "/") {
+          appendSegment(xrayBox, parsed.pathname, "seg-path");
+        }
+        if (parsed.search) {
+          appendSegment(xrayBox, parsed.search, "seg-query");
+        }
+        if (parsed.hash) {
+          appendSegment(xrayBox, parsed.hash, "seg-hash");
+        }
+
+        // Рендер таблиці складових
+        partsBody.innerHTML = "";
+        addTableRow("Протокол", parsed.protocol.replace(":", "").toUpperCase(), parsed.protocol === "https:" ? "var(--accent)" : "var(--danger)");
+        if (hasUserInfo) {
+          addTableRow("Логін до @ (обманка)", parsed.username + (parsed.password ? ":" + parsed.password : ""), "var(--danger)");
+        }
+        addTableRow(
+          "Реальний кореневий домен",
+          domainInfo.rootDomain,
+          totalDanger ? "var(--danger)" : "var(--accent)"
+        );
+        if (hasNonAsciiHost || hasPunycode) {
+          addTableRow("Введений вигляд хоста", rawHost, "var(--warn)");
+          addTableRow("Справжній Punycode (DNS)", parsed.hostname, "var(--danger)");
+        }
+        addTableRow("Піддомен", domainInfo.subdomain || "(відсутній)");
+        addTableRow("Шлях (Path)", parsed.pathname || "/");
+        if (parsed.port) addTableRow("Порт", parsed.port, "var(--warn)");
+        if (parsed.hash) addTableRow("Якір (#hash)", parsed.hash);
+
+        // Рендер параметрів і чистого URL
+        paramsList.innerHTML = "";
+        if (params.length === 0) {
+          paramsSummary.textContent = "0 параметрів";
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.83rem";
+          empty.style.color = "var(--text-muted)";
+          empty.style.marginTop = "6px";
+          empty.textContent = "У цього посилання немає query-параметрів і рекламних трекерів.";
+          paramsList.appendChild(empty);
+          cleanUrlBox.classList.add("hidden");
+        } else {
+          paramsSummary.textContent = `${params.length} шт. (трекерів: ${trackerCount})`;
+          params.forEach(([key, val]) => {
+            const isTrk = isTrackingKey(key);
+            const row = document.createElement("div");
+            row.className = "param-row" + (isTrk ? " param-tracker" : "");
+
+            const kv = document.createElement("span");
+            kv.style.wordBreak = "break-all";
+            kv.textContent = `${key} = ${val}`;
+
+            const badge = document.createElement("span");
+            badge.className = "param-tag " + (isTrk ? "tag-tracker" : "tag-normal");
+            badge.textContent = isTrk ? "трекер" : "параметр";
+
+            row.appendChild(kv);
+            row.appendChild(badge);
+            paramsList.appendChild(row);
+          });
+
+          if (trackerCount > 0) {
+            lastCleanUrl = cleanUrlObj.toString();
+            cleanUrlVal.textContent = lastCleanUrl;
+            cleanUrlBox.classList.remove("hidden");
+          } else {
+            cleanUrlBox.classList.add("hidden");
+          }
+        }
+
+        renderFlags(flags);
+        resultLayout.classList.remove("hidden");
+        incrementCounter();
+      }
+
+      function renderFlags(flags) {
+        const riskScore = flags.reduce((sum, f) => sum + f.score, 0);
+        flagsList.innerHTML = "";
+
+        if (riskScore >= 4) {
+          verdictTitle.textContent = "Високий ризик (імовірна атака)";
+          verdictTitle.style.color = "var(--danger)";
+          verdictBox.style.borderColor = "rgba(251, 113, 133, 0.45)";
+          verdictSub.textContent = "Знайдено критичні технічні ознаки обману. Не вводь на такому сайті паролі, коди з SMS і не відкривай файли.";
+        } else if (riskScore >= 2) {
+          verdictTitle.textContent = "Підозріле посилання (потрібна перевірка)";
+          verdictTitle.style.color = "var(--warn)";
+          verdictBox.style.borderColor = "rgba(251, 191, 36, 0.45)";
+          verdictSub.textContent = "Є непрямі червоні прапорці. Перевір, чи справді ти очікував цей лінк від відправника.";
+        } else {
+          verdictTitle.textContent = "Явних технічних аномалій не знайдено";
+          verdictTitle.style.color = "var(--accent)";
+          verdictBox.style.borderColor = "rgba(0, 229, 160, 0.4)";
+          verdictSub.textContent = "Структура URL виглядає чисто. Але пам'ятай: навіть на охайному новому домені може бути фішинг - завжди звіряй кореневий домен.";
+        }
+
+        if (flags.length === 0) {
+          flagsCount.textContent = "0";
+          const ok = document.createElement("div");
+          ok.className = "flag-card sev-ok";
+          const h = document.createElement("div");
+          h.className = "flag-head";
+          h.textContent = "Чиста структура URL";
+          const b = document.createElement("div");
+          b.className = "flag-body";
+          b.textContent = "Використовується HTTPS, немає підміни літер (punycode), підозрілих розширень чи трюків із @.";
+          ok.appendChild(h);
+          ok.appendChild(b);
+          flagsList.appendChild(ok);
+          return;
+        }
+
+        const order = { danger: 0, warn: 1, info: 2 };
+        const sorted = [...flags].sort((a, b) => order[a.severity] - order[b.severity]);
+        flagsCount.textContent = String(sorted.length);
+
+        sorted.forEach((f) => {
+          const card = document.createElement("div");
+          card.className = `flag-card sev-${f.severity}`;
+
+          const h = document.createElement("div");
+          h.className = "flag-head";
+          h.textContent = f.title;
+
+          const b = document.createElement("div");
+          b.className = "flag-body";
+          b.textContent = f.body;
+
+          card.appendChild(h);
+          card.appendChild(b);
+          flagsList.appendChild(card);
+        });
+      }
+
+      function incrementCounter() {
+        inspectedCount++;
+        inspectedCountEl.textContent = String(inspectedCount);
+      }
+
+      // Рендер пресетів
+      PRESETS.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-btn";
+        btn.textContent = p.label;
+        btn.addEventListener("click", () => {
+          urlInput.value = p.url;
+          inspectUrl(p.url);
+        });
+        presetsRow.appendChild(btn);
+      });
+
+      urlForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        inspectUrl(urlInput.value);
+      });
+
+      clearBtn.addEventListener("click", () => {
+        urlInput.value = "";
+        errorBox.classList.add("hidden");
+        resultLayout.classList.add("hidden");
+        urlInput.focus();
+      });
+
+      copyCleanBtn.addEventListener("click", async () => {
+        if (!lastCleanUrl) return;
+        try {
+          await navigator.clipboard.writeText(lastCleanUrl);
+          showToast("[OK] Чистий URL скопійовано в буфер");
+        } catch (err) {
+          showToast("Не вдалося скопіювати автоматично");
+        }
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { inspected: inspectedCount });
+        }
+        showToast("[OK] Вправу #03 відмічено як пройдену у BritvaSec Lab");
+      });
+
+      // Одразу показуємо перший показовий кейс при відкритті
+      urlInput.value = PRESETS[0].url;
+      inspectUrl(PRESETS[0].url);
+    })();
+  </script>
+</body>
+</html>
