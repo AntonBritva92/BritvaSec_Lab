@@ -167,7 +167,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 3: Механіки",
     tags: ["бекапи", "DRP"],
     file: "tools/15-backup-321.html",
-    status: "ready"
+    status: "soon"
   },
 
   // Рівень 4: Хардкор
