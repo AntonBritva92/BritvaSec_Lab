@@ -180,7 +180,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 4: Хардкор",
     tags: ["ransomware", "IR"],
     file: "tools/16-ransomware.html",
-    status: "ready"
+    status: "soon"
   },
   {
     id: "17-prompt-injection",
