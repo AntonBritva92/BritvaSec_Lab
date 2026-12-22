@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #21: Налаштування домашнього Wi-Fi роутера - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 20px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .router-layout {
+      display: grid;
+      grid-template-columns: 1.42fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Mock Router Admin Window */
+    .router-win {
+      background: #080c13;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .router-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 11px 15px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+    }
+
+    .url-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .url-bar strong { color: var(--text); }
+    .url-warn { color: var(--danger); font-weight: 700; }
+    .url-ok { color: var(--accent); font-weight: 700; }
+
+    .router-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: #0c121e;
+    }
+
+    .r-tab {
+      padding: 10px 8px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+
+    .r-tab:hover { color: var(--text); background: var(--bg-hover); }
+    .r-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(0, 229, 160, 0.04); }
+
+    .tab-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--danger);
+      flex-shrink: 0;
+    }
+    .tab-dot.dot-warn { background: var(--warn); }
+    .tab-dot.dot-ok { background: var(--accent); }
+
+    .router-body { padding: 18px; }
+    .section-note {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      line-height: 1.48;
+      margin-bottom: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .field { margin-bottom: 13px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      font-family: var(--font-mono);
+    }
+
+    .r-input, .r-select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      outline: none;
+    }
+    .r-input:focus, .r-select:focus { border-color: var(--accent); }
+    .r-input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .inp-with-btn {
+      display: flex;
+      gap: 7px;
+    }
+
+    .mini-btn {
+      padding: 7px 10px;
+      font-size: 0.74rem;
+      white-space: nowrap;
+    }
+
+    .field-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .fh-bad { color: var(--danger); }
+    .fh-warn { color: var(--warn); }
+    .fh-ok { color: var(--accent); }
+
+    .toggle-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 13px;
+      border-radius: 9px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-card.tc-bad { border-color: rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.05); }
+    .toggle-card.tc-ok { border-color: rgba(0, 229, 160, 0.35); background: rgba(0, 229, 160, 0.04); }
+    .toggle-card.tc-disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .tc-title { font-size: 0.87rem; font-weight: 600; margin-bottom: 2px; color: var(--text); }
+    .tc-desc { font-size: 0.76rem; color: var(--text-muted); line-height: 1.4; }
+    .toggle-card input { width: 18px; height: 18px; min-width: 18px; margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
+
+    .fw-box {
+      padding: 12px 13px;
+      border-radius: 9px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .fw-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .router-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--bg-elevated);
+      border-top: 1px solid var(--border);
+    }
+
+    /* Right Radar Panel */
+    .score-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .score-num { font-family: var(--font-mono); font-size: 2.2rem; font-weight: 700; line-height: 1; }
+    .score-label { font-size: 0.88rem; font-weight: 600; }
+
+    .vec-group-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin: 12px 0 6px;
+      letter-spacing: 0.04em;
+    }
+
+    .vec-list { display: flex; flex-direction: column; gap: 7px; }
+
+    .vec-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
+
+    .vec-item.v-warn { border-left-color: var(--warn); }
+    .vec-item.v-ok { border-left-color: var(--accent); opacity: 0.82; }
+
+    .vec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+
+    .vec-title { font-weight: 600; color: var(--text); }
+    .vec-pts { font-family: var(--font-mono); font-size: 0.69rem; white-space: nowrap; }
+    .vec-desc { color: var(--text-muted); font-size: 0.74rem; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 940px) {
+      .router-layout { grid-template-columns: 1fr; }
+      .router-tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .inp-with-btn { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Локальна імітація веб-панелі - дані не залишають браузер
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l1">ВПРАВА #21 - Рівень 1: База</span>
+      </div>
+      <h1>Налаштування домашнього Wi-Fi роутера</h1>
+      <p>
+        Перед тобою типова веб-панель роутера прямо «з коробки» із заводськими дірками. Пройдися по 4 вкладках, прибери слабкі паролі, старе шифрування, WPS і зайвий доступ ззовні, та подивись праворуч, як згасають ризики для домашньої мережі.
+      </p>
+    </header>
+
+    <div class="router-layout">
+      <main class="router-win">
+        <div class="router-topbar">
+          <div class="url-bar">
+            <span id="protoBadge" class="url-warn">HTTP</span>
+            <strong>192.168.1.1</strong>
+            <span>/admin</span>
+          </div>
+          <span style="color: var(--text-muted);">HomeRouter AX-Demo</span>
+        </div>
+
+        <div class="router-tabs" role="tablist">
+          <button type="button" class="r-tab active" data-tab="sys">
+            <span class="tab-dot" id="dotSys"></span>Доступ і система
+          </button>
+          <button type="button" class="r-tab" data-tab="wifi">
+            <span class="tab-dot" id="dotWifi"></span>Основний Wi-Fi
+          </button>
+          <button type="button" class="r-tab" data-tab="guest">
+            <span class="tab-dot" id="dotGuest"></span>Гості та IoT
+          </button>
+          <button type="button" class="r-tab" data-tab="net">
+            <span class="tab-dot" id="dotNet"></span>Мережа WAN
+          </button>
+        </div>
+
+        <div class="router-body">
+          <!-- TAB 1: SYSTEM & ACCESS -->
+          <section id="tabSys">
+            <p class="section-note">
+              Доступ до панелі керування роутера має бути захищений окремо від пароля Wi-Fi. Якщо хтось підключиться до мережі або дістанеться роутера ззовні, стандартний <code>admin / admin</code> віддасть повний контроль.
+            </p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="adminUser">Логін адміністратора</label>
+                <input type="text" id="adminUser" class="r-input" value="admin" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="adminPass">Пароль адміністратора</label>
+                <div class="inp-with-btn">
+                  <input type="text" id="adminPass" class="r-input" value="admin" autocomplete="off" spellcheck="false">
+                  <button type="button" class="btn mini-btn" id="genAdminBtn">Згенерувати</button>
+                </div>
+              </div>
+            </div>
+            <div class="field-hint" id="adminHint" style="margin-top: -6px; margin-bottom: 14px;"></div>
+
+            <div class="fw-box">
+              <div class="fw-row">
+                <div>
+                  <div class="tc-title">Версія прошивки роутера</div>
+                  <div class="tc-desc" id="fwText">Поточна: v1.0.2 (квітень 2021) - знайдено критичні оновлення безпеки!</div>
+                </div>
+                <button type="button" class="btn btn-primary mini-btn" id="fwUpdateBtn">Оновити прошивку</button>
+              </div>
+              <div id="fwProgWrap" class="hidden" style="margin-top: 10px;">
+                <div class="progress-track">
+                  <div class="progress-fill" id="fwProgFill" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <label class="toggle-card" id="lblAutoFw">
+              <div>
+                <div class="tc-title">Автоматичні оновлення безпеки</div>
+                <div class="tc-desc">Саме встановлює критичні патчі прошивки вночі, щоб роутер роками не лишався на старому білді.</div>
+              </div>
+              <input type="checkbox" id="optAutoFw">
+            </label>
+
+            <div class="field" style="margin-top: 12px;">
+              <label for="dnsSelect">DNS-сервер для домашньої мережі</label>
+              <select id="dnsSelect" class="r-select">
+                <option value="isp">За замовчуванням (провайдер / ISP)</option>
+                <option value="cf">Cloudflare 1.1.1.1 (базовий швидкий DNS)</option>
+                <option value="quad9">Quad9 9.9.9.9 (блокування відомих шкідливих доменів)</option>
+              </select>
+              <div class="field-hint" id="dnsHint"></div>
+            </div>
+          </section>
+
+          <!-- TAB 2: MAIN WI-FI -->
+          <section id="tabWifi" class="hidden">
+            <p class="section-note">
+              Назва мережі транслюється відкрито у радіоефірі на десятки метрів навколо. Не варто палити в ній модель пристрою, номер квартири чи прізвище.
+            </p>
+
+            <div class="field">
+              <label for="mainSsid">Назва мережі (SSID)</label>
+              <input type="text" id="mainSsid" class="r-input" value="TP-Link_48A2_Kv47" autocomplete="off" spellcheck="false">
+              <div class="field-hint" id="ssidHint"></div>
+            </div>
+
+            <div class="field">
+              <label for="encSelect">Протокол шифрування</label>
+              <select id="encSelect" class="r-select">
+                <option value="wep">WEP (64/128-bit - застарілий)</option>
+                <option value="wpa_tkip">WPA / WPA2-TKIP (застарілий режим)</option>
+                <option value="wpa2_aes">WPA2-PSK (AES / CCMP)</option>
+                <option value="wpa2_wpa3">WPA2/WPA3-Transition (оптимальний баланс)</option>
+                <option value="wpa3_only">WPA3-Personal Only (максимум для нових пристроїв)</option>
+              </select>
+              <div class="field-hint" id="encHint"></div>
+            </div>
+
+            <div class="field">
+              <label for="mainPass">Ключ (пароль) Wi-Fi</label>
+              <div class="inp-with-btn">
+                <input type="text" id="mainPass" class="r-input" value="12345678" autocomplete="off" spellcheck="false">
+                <button type="button" class="btn mini-btn" id="genWifiBtn">Згенерувати</button>
+              </div>
+              <div class="field-hint" id="wifiPassHint"></div>
+            </div>
+
+            <label class="toggle-card" id="lblWps">
+              <div>
+                <div class="tc-title">WPS (підключення через PIN / кнопку)</div>
+                <div class="tc-desc">Зручно для старої техніки, але режим PIN вразливий до швидкого перебору (атаки типу Pixie Dust). Для більшості домівок краще вимкнути.</div>
+              </div>
+              <input type="checkbox" id="optWps" checked>
+            </label>
+          </section>
+
+          <!-- TAB 3: GUEST & IOT -->
+          <section id="tabGuest" class="hidden">
+            <p class="section-note">
+              Розумні лампочки, камери, пилососи та смартфони гостей краще тримати окремо від робочого ноутбука й домашнього сховища (NAS). Якщо дешевий IoT-пристрій зламають, ізоляція не пустить зловмисника в основну мережу.
+            </p>
+
+            <label class="toggle-card" id="lblGuestEn">
+              <div>
+                <div class="tc-title">Увімкнути окрему мережу Guest / IoT</div>
+                <div class="tc-desc">Створює додатковий SSID для гостей і «розумного дому».</div>
+              </div>
+              <input type="checkbox" id="optGuestEn">
+            </label>
+
+            <div class="field">
+              <label for="guestPass">Окремий пароль для Guest / IoT</label>
+              <div class="inp-with-btn">
+                <input type="text" id="guestPass" class="r-input" value="" placeholder="Задай окремий пароль (від 10 символів)" autocomplete="off" spellcheck="false" disabled>
+                <button type="button" class="btn mini-btn" id="genGuestBtn" disabled>Згенерувати</button>
+              </div>
+              <div class="field-hint" id="guestPassHint"></div>
+            </div>
+
+            <label class="toggle-card tc-disabled" id="lblGuestIso">
+              <div>
+                <div class="tc-title">Ізоляція клієнтів (AP Isolation)</div>
+                <div class="tc-desc">Забороняє гостьовим та IoT-пристроям бачити один одного всередині цієї мережі.</div>
+              </div>
+              <input type="checkbox" id="optGuestIso" disabled>
+            </label>
+
+            <label class="toggle-card tc-disabled" id="lblGuestNoLan">
+              <div>
+                <div class="tc-title">Блокувати доступ до основної LAN та адмінки (192.168.1.1)</div>
+                <div class="tc-desc">Закриває гостям і камерам шлях до твого ПК, файлів і веб-панелі роутера.</div>
+              </div>
+              <input type="checkbox" id="optGuestNoLan" disabled>
+            </label>
+          </section>
+
+          <!-- TAB 4: NETWORK WAN -->
+          <section id="tabNet" class="hidden">
+            <p class="section-note">
+              Усе, що дивиться напряму в інтернет (WAN), постійно сканується автоматизованими ботами. Типовому домашньому роутеру зазвичай не потрібні відкриті двері ззовні.
+            </p>
+
+            <label class="toggle-card" id="lblRemoteWan">
+              <div>
+                <div class="tc-title">Віддалене керування з інтернету (Remote WAN Management)</div>
+                <div class="tc-desc">Відкриває веб-панель роутера на порту 8080 (HTTP) для всього інтернету. У поєднанні зі старою прошивкою або слабким паролем це один із найчастіших шляхів злому.</div>
+              </div>
+              <input type="checkbox" id="optRemoteWan" checked>
+            </label>
+
+            <label class="toggle-card" id="lblUpnp">
+              <div>
+                <div class="tc-title">UPnP (автоматичне прокидання портів)</div>
+                <div class="tc-desc">Дозволяє будь-якій програмі чи IoT-девайсу в мережі самостійно відкривати вхідні порти з інтернету. Для більшості користувачів краще вимкнути (деякі P2P-додатки чи ігри інколи потребуватимуть ручного налаштування).</div>
+              </div>
+              <input type="checkbox" id="optUpnp" checked>
+            </label>
+
+            <label class="toggle-card" id="lblDmz">
+              <div>
+                <div class="tc-title">DMZ-хост (192.168.1.50)</div>
+                <div class="tc-desc">Виставляє внутрішній пристрій напряму в інтернет в обхід базового фільтра NAT/фаєрвола роутера. Залишати увімкненим «про всяк випадок» дуже ризиковано.</div>
+              </div>
+              <input type="checkbox" id="optDmz" checked>
+            </label>
+          </section>
+        </div>
+
+        <div class="router-footer">
+          <button type="button" class="btn mini-btn" id="resetBtn">Скинути до заводських</button>
+          <button type="button" class="btn btn-primary mini-btn" id="applyBtn">Зберегти та перевірити конфіг</button>
+        </div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px;">Індекс захисту домашнього роутера</div>
+          <div class="score-head">
+            <div class="score-num" id="scoreVal" style="color: var(--danger);">0%</div>
+            <div class="score-label" id="scoreLabel" style="color: var(--danger);">Критично</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="scoreFill" style="width: 0%;"></div>
+          </div>
+          <p id="compatNote" class="hidden" style="font-size: 0.77rem; color: var(--warn); margin-top: 9px; line-height: 1.42;"></p>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Погляд атакуючого (вектори)</h2>
+          <div class="vec-group-title">Із радіоефіру / під'їзду</div>
+          <div class="vec-list" id="vecRadio"></div>
+
+          <div class="vec-group-title">Із інтернету (WAN) / системи</div>
+          <div class="vec-list" id="vecWan"></div>
+        </section>
+
+        <section class="panel">
+          <p style="font-size: 0.79rem; color: var(--text-muted); line-height: 1.45; margin-bottom: 10px;">
+            Пара до <strong>Вправи #14</strong>: тут ти захищаєш власний домашній роутер, а у #14 - перевіряєш ризики підключення до чужого Wi-Fi у кав'ярні.
+          </p>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "21-wifi-router";
+
+      const WEAK_LIST = new Set([
+        "admin", "root", "user", "password", "parol", "1234", "123456",
+        "12345678", "123456789", "1234567890", "00000000", "qwerty", "qwerty123", "tplink", "tp-link"
+      ]);
+
+      const SSID_LEAK_RE = /(tp-?link|d-?link|asus|archer|xiaomi|tenda|mercusys|keenetic|netis|huawei|mikrotik|kv\s*\d|кв\.?\s*\d|flat\s*\d|apt\s*\d)/i;
+
+      // DOM
+      const tabBtns = document.querySelectorAll(".r-tab");
+      const tabSections = {
+        sys: document.getElementById("tabSys"),
+        wifi: document.getElementById("tabWifi"),
+        guest: document.getElementById("tabGuest"),
+        net: document.getElementById("tabNet")
+      };
+      const tabDots = {
+        sys: document.getElementById("dotSys"),
+        wifi: document.getElementById("dotWifi"),
+        guest: document.getElementById("dotGuest"),
+        net: document.getElementById("dotNet")
+      };
+
+      const protoBadge = document.getElementById("protoBadge");
+      const adminUser = document.getElementById("adminUser");
+      const adminPass = document.getElementById("adminPass");
+      const adminHint = document.getElementById("adminHint");
+      const genAdminBtn = document.getElementById("genAdminBtn");
+
+      const fwText = document.getElementById("fwText");
+      const fwUpdateBtn = document.getElementById("fwUpdateBtn");
+      const fwProgWrap = document.getElementById("fwProgWrap");
+      const fwProgFill = document.getElementById("fwProgFill");
+      const optAutoFw = document.getElementById("optAutoFw");
+      const lblAutoFw = document.getElementById("lblAutoFw");
+      const dnsSelect = document.getElementById("dnsSelect");
+      const dnsHint = document.getElementById("dnsHint");
+
+      const mainSsid = document.getElementById("mainSsid");
+      const ssidHint = document.getElementById("ssidHint");
+      const encSelect = document.getElementById("encSelect");
+      const encHint = document.getElementById("encHint");
+      const mainPass = document.getElementById("mainPass");
+      const wifiPassHint = document.getElementById("wifiPassHint");
+      const genWifiBtn = document.getElementById("genWifiBtn");
+      const optWps = document.getElementById("optWps");
+      const lblWps = document.getElementById("lblWps");
+
+      const optGuestEn = document.getElementById("optGuestEn");
+      const lblGuestEn = document.getElementById("lblGuestEn");
+      const guestPass = document.getElementById("guestPass");
+      const genGuestBtn = document.getElementById("genGuestBtn");
+      const guestPassHint = document.getElementById("guestPassHint");
+      const optGuestIso = document.getElementById("optGuestIso");
+      const lblGuestIso = document.getElementById("lblGuestIso");
+      const optGuestNoLan = document.getElementById("optGuestNoLan");
+      const lblGuestNoLan = document.getElementById("lblGuestNoLan");
+
+      const optRemoteWan = document.getElementById("optRemoteWan");
+      const lblRemoteWan = document.getElementById("lblRemoteWan");
+      const optUpnp = document.getElementById("optUpnp");
+      const lblUpnp = document.getElementById("lblUpnp");
+      const optDmz = document.getElementById("optDmz");
+      const lblDmz = document.getElementById("lblDmz");
+
+      const resetBtn = document.getElementById("resetBtn");
+      const applyBtn = document.getElementById("applyBtn");
+      const scoreVal = document.getElementById("scoreVal");
+      const scoreLabel = document.getElementById("scoreLabel");
+      const scoreFill = document.getElementById("scoreFill");
+      const compatNote = document.getElementById("compatNote");
+      const vecRadio = document.getElementById("vecRadio");
+      const vecWan = document.getElementById("vecWan");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let fwUpdated = false;
+      let fwTimer = null;
+      let lastScore = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3200);
+      }
+
+      function generateSecret(len) {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_";
+        const buf = new Uint32Array(len);
+        window.crypto.getRandomValues(buf);
+        let out = "";
+        for (let i = 0; i < len; i++) {
+          out += chars[buf[i] % chars.length];
+        }
+        return out;
+      }
+
+      function isTrivialPassword(val) {
+        const clean = val.trim();
+        if (!clean) return true;
+        if (WEAK_LIST.has(clean.toLowerCase())) return true;
+        if (/^(.)\1+$/.test(clean)) return true;
+        return false;
+      }
+
+      function hasDiversity(val) {
+        let kinds = 0;
+        if (/[a-z]/.test(val)) kinds++;
+        if (/[A-Z]/.test(val)) kinds++;
+        if (/[0-9]/.test(val)) kinds++;
+        if (/[^a-zA-Z0-9]/.test(val)) kinds++;
+        return kinds >= 2;
+      }
+
+      function evaluate() {
+        const u = adminUser.value.trim();
+        const ap = adminPass.value.trim();
+        const ssid = mainSsid.value.trim();
+        const wp = mainPass.value.trim();
+        const gp = guestPass.value.trim();
+        const enc = encSelect.value;
+        const dns = dnsSelect.value;
+
+        let pts = 0;
+        const radio = [];
+        const wan = [];
+
+        // 1. Admin credentials (15)
+        let adminPts = 0;
+        let adminState = "bad";
+        let adminMsg = "";
+        if (isTrivialPassword(ap) || ap.length < 10) {
+          adminMsg = "Заводський або занадто короткий пароль адмінки (потрібно від 12 символів).";
+        } else if (ap === wp) {
+          adminPts = 4;
+          adminState = "warn";
+          adminMsg = "Пароль адмінки збігається з паролем Wi-Fi - гості зможуть зайти в роутер.";
+        } else if (ap.length >= 12 && hasDiversity(ap)) {
+          adminPts = 12;
+          adminState = "ok";
+          adminMsg = "Надійний окремий пароль адмінки.";
+        } else {
+          adminPts = 8;
+          adminState = "warn";
+          adminMsg = "Прийнятно, але краще 12+ символів із різними типами.";
+        }
+
+        if (u && u.toLowerCase() !== "admin") {
+          adminPts += 3;
+        } else if (adminState === "ok") {
+          adminState = "warn";
+          adminMsg += " Варто ще змінити дефолтний логін admin (+3 бали).";
+        }
+        pts += adminPts;
+        wan.push({
+          state: adminState,
+          title: "Доступ до панелі роутера",
+          pts: `${adminPts}/15`,
+          desc: adminState === "ok" ? "Логін змінено, пароль окремий і стійкий." : adminMsg
+        });
+
+        // 2. Remote WAN (12)
+        const remoteOff = !optRemoteWan.checked;
+        if (remoteOff) pts += 12;
+        wan.push({
+          state: remoteOff ? "ok" : "bad",
+          title: "Адмінка з інтернету (WAN)",
+          pts: `${remoteOff ? 12 : 0}/12`,
+          desc: remoteOff ? "Зовнішній доступ закрито." : "Веб-панель світиться на весь інтернет (HTTP:8080)."
+        });
+
+        // 3. Firmware + Auto (15)
+        let fwPts = fwUpdated ? 12 : 0;
+        if (optAutoFw.checked) fwPts += 3;
+        pts += fwPts;
+        wan.push({
+          state: fwUpdated && optAutoFw.checked ? "ok" : fwUpdated ? "warn" : "bad",
+          title: "Прошивка та автооновлення",
+          pts: `${fwPts}/15`,
+          desc: !fwUpdated
+            ? "Старий білд v1.0.2 (2021) - онови прошивку у вкладці «Доступ і система»."
+            : optAutoFw.checked
+              ? "Версія v2.4.8 актуальна, автооновлення увімкнені."
+              : "Прошивку оновлено, але автооновлення вимкнені."
+        });
+
+        // 4. DNS (2)
+        let dnsPts = 0;
+        if (dns === "quad9") dnsPts = 2;
+        else if (dns === "cf") dnsPts = 1;
+        pts += dnsPts;
+        wan.push({
+          state: dnsPts === 2 ? "ok" : "warn",
+          title: "Фільтрація DNS",
+          pts: `${dnsPts}/2`,
+          desc: dns === "quad9"
+            ? "Quad9 відсіває частину відомих шкідливих доменів."
+            : dns === "cf"
+              ? "Cloudflare швидший за ISP, але без фільтрації загроз."
+              : "Дефолтний DNS провайдера (гігієна та приватність мінімальні)."
+        });
+
+        // 5. UPnP (5)
+        const upnpOff = !optUpnp.checked;
+        if (upnpOff) pts += 5;
+        wan.push({
+          state: upnpOff ? "ok" : "warn",
+          title: "UPnP (авто-порти)",
+          pts: `${upnpOff ? 5 : 0}/5`,
+          desc: upnpOff
+            ? "Програми не можуть самі відкривати порти."
+            : "Локальні пристрої можуть самовільно відкривати порти назовні."
+        });
+
+        // 6. DMZ (4)
+        const dmzOff = !optDmz.checked;
+        if (dmzOff) pts += 4;
+        wan.push({
+          state: dmzOff ? "ok" : "bad",
+          title: "DMZ-хост",
+          pts: `${dmzOff ? 4 : 0}/4`,
+          desc: dmzOff
+            ? "Зайвого відкриття внутрішнього хоста немає."
+            : "192.168.1.50 виставлено напряму в інтернет в обхід фільтра."
+        });
+
+        // 7. SSID (5)
+        const ssidOk = ssid.length >= 3 && !SSID_LEAK_RE.test(ssid);
+        if (ssidOk) pts += 5;
+        radio.push({
+          state: ssidOk ? "ok" : "warn",
+          title: "Назва мережі (SSID)",
+          pts: `${ssidOk ? 5 : 0}/5`,
+          desc: ssidOk
+            ? "Не видає модель роутера чи номер квартири."
+            : "У назві світиться бренд/модель або номер квартири."
+        });
+
+        // 8. Encryption (12)
+        let encPts = 0;
+        let encState = "bad";
+        let encDesc = "";
+        if (enc === "wep") {
+          encPts = 0; encDesc = "WEP ламається за лічені хвилини.";
+        } else if (enc === "wpa_tkip") {
+          encPts = 3; encState = "warn"; encDesc = "TKIP застарів - перейди на WPA2-AES або WPA2/WPA3.";
+        } else if (enc === "wpa2_aes") {
+          encPts = 10; encState = "ok"; encDesc = "Надійний стандарт (можна ще додати перехідний WPA2/WPA3).";
+        } else if (enc === "wpa2_wpa3") {
+          encPts = 12; encState = "ok"; encDesc = "Баланс захисту й сумісності зі старою технікою.";
+        } else {
+          encPts = 12; encState = "ok"; encDesc = "Максимальний захист (перевір сумісність старих принтерів/IoT).";
+        }
+        pts += encPts;
+        radio.push({ state: encState, title: "Шифрування Wi-Fi", pts: `${encPts}/12`, desc: encDesc });
+
+        // 9. Wi-Fi password (10)
+        let wpPts = 0;
+        let wpState = "bad";
+        let wpDesc = "";
+        if (isTrivialPassword(wp) || wp.length < 10) {
+          wpDesc = "Слабкий ключ - словниковий перебір може пробити його.";
+        } else if (ssid && wp.toLowerCase() === ssid.toLowerCase()) {
+          wpPts = 2; wpState = "bad"; wpDesc = "Пароль збігається з назвою мережі (SSID).";
+        } else if (wp === ap) {
+          wpPts = 4; wpState = "warn"; wpDesc = "Ключ Wi-Fi не має збігатися з паролем адмінки.";
+        } else if (wp.length >= 12 && hasDiversity(wp)) {
+          wpPts = 10; wpState = "ok"; wpDesc = "Довгий і стійкий до перебору ключ.";
+        } else {
+          wpPts = 6; wpState = "warn"; wpDesc = "Добре, але додай довжини до 12+ символів.";
+        }
+        pts += wpPts;
+        radio.push({ state: wpState, title: "Пароль Wi-Fi", pts: `${wpPts}/10`, desc: wpDesc });
+
+        // 10. WPS (10)
+        const wpsOff = !optWps.checked;
+        if (wpsOff) pts += 10;
+        radio.push({
+          state: wpsOff ? "ok" : "bad",
+          title: "Функція WPS",
+          pts: `${wpsOff ? 10 : 0}/10`,
+          desc: wpsOff ? "WPS вимкнено - перебір PIN закрито." : "Ризик злому Wi-Fi через перебір 8-значного PIN."
+        });
+
+        // 11. Guest / IoT (10)
+        let gPts = 0;
+        let gState = "bad";
+        let gDesc = "";
+        const gPassOk = gp.length >= 10 && !isTrivialPassword(gp) && gp !== wp;
+        if (!optGuestEn.checked) {
+          gDesc = "Гості та розумна техніка (IoT) сидять в одній мережі з твоїм ПК.";
+        } else {
+          gPts += 3;
+          if (gPassOk) gPts += 2;
+          if (optGuestIso.checked) gPts += 2;
+          if (optGuestNoLan.checked) gPts += 3;
+
+          if (gPts === 10) {
+            gState = "ok"; gDesc = "Гості та IoT повністю ізольовані окремим ключем.";
+          } else {
+            gState = "warn";
+            const miss = [];
+            if (!gPassOk) miss.push("окремий пароль 10+");
+            if (!optGuestIso.checked) miss.push("ізоляція клієнтів");
+            if (!optGuestNoLan.checked) miss.push("блок LAN/адмінки");
+            gDesc = "Докрути: " + miss.join(", ") + ".";
+          }
+        }
+        pts += gPts;
+        radio.push({ state: gState, title: "Гостьова та IoT мережа", pts: `${gPts}/10`, desc: gDesc });
+
+        return {
+          score: Math.min(100, pts),
+          radio,
+          wan,
+          adminState,
+          adminMsg,
+          ssidOk,
+          enc,
+          encState,
+          encDesc,
+          wpState,
+          wpDesc,
+          gPassOk,
+          dots: {
+            sys: adminState === "ok" && fwUpdated && optAutoFw.checked ? "ok" : (adminState === "bad" || !fwUpdated) ? "bad" : "warn",
+            wifi: ssidOk && encPts >= 10 && wpPts === 10 && wpsOff ? "ok" : (enc === "wep" || wpState === "bad" || !wpsOff) ? "bad" : "warn",
+            guest: gPts === 10 ? "ok" : gPts > 0 ? "warn" : "bad",
+            net: remoteOff && upnpOff && dmzOff ? "ok" : (!remoteOff || !dmzOff) ? "bad" : "warn"
+          }
+        };
+      }
+
+      function renderVectors(container, list) {
+        container.innerHTML = "";
+        list.forEach((v) => {
+          const card = document.createElement("div");
+          card.className = `vec-item v-${v.state}`;
+
+          const top = document.createElement("div");
+          top.className = "vec-top";
+
+          const title = document.createElement("span");
+          title.className = "vec-title";
+          title.textContent = (v.state === "ok" ? "[OK] " : v.state === "warn" ? "[!] " : "[X] ") + v.title;
+
+          const pts = document.createElement("span");
+          pts.className = "vec-pts";
+          pts.style.color = v.state === "ok" ? "var(--accent)" : v.state === "warn" ? "var(--warn)" : "var(--danger)";
+          pts.textContent = v.pts;
+
+          const desc = document.createElement("div");
+          desc.className = "vec-desc";
+          desc.textContent = v.desc;
+
+          top.appendChild(title);
+          top.appendChild(pts);
+          card.appendChild(top);
+          card.appendChild(desc);
+          container.appendChild(card);
+        });
+      }
+
+      function setHint(el, text, cls) {
+        el.textContent = text;
+        el.className = "field-hint " + (cls || "");
+      }
+
+      function setDot(el, state) {
+        el.className = "tab-dot" + (state === "ok" ? " dot-ok" : state === "warn" ? " dot-warn" : "");
+      }
+
+      function updateUI() {
+        const gOn = optGuestEn.checked;
+        guestPass.disabled = !gOn;
+        genGuestBtn.disabled = !gOn;
+        optGuestIso.disabled = !gOn;
+        optGuestNoLan.disabled = !gOn;
+        lblGuestIso.classList.toggle("tc-disabled", !gOn);
+        lblGuestNoLan.classList.toggle("tc-disabled", !gOn);
+
+        const res = evaluate();
+        lastScore = res.score;
+
+        scoreVal.textContent = `${res.score}%`;
+        scoreFill.style.width = `${res.score}%`;
+
+        if (res.score >= 85) {
+          scoreVal.style.color = "var(--accent)";
+          scoreLabel.style.color = "var(--accent)";
+          scoreLabel.textContent = res.score === 100 ? "Зразково" : "Надійно";
+        } else if (res.score >= 55) {
+          scoreVal.style.color = "var(--warn)";
+          scoreLabel.style.color = "var(--warn)";
+          scoreLabel.textContent = "Базовий (є прогалини)";
+        } else {
+          scoreVal.style.color = "var(--danger)";
+          scoreLabel.style.color = "var(--danger)";
+          scoreLabel.textContent = "Критично вразливий";
+        }
+
+        // Top URL badge
+        if (optRemoteWan.checked) {
+          protoBadge.textContent = "WAN OPEN";
+          protoBadge.className = "url-warn";
+        } else {
+          protoBadge.textContent = "LAN ONLY";
+          protoBadge.className = "url-ok";
+        }
+
+        // Inline hints
+        setHint(adminHint, res.adminMsg, res.adminState === "ok" ? "fh-ok" : res.adminState === "warn" ? "fh-warn" : "fh-bad");
+        setHint(
+          ssidHint,
+          res.ssidOk ? "Добре - без прив'язки до моделі чи квартири." : "Прибери бренд/модель роутера або позначку квартири з назви.",
+          res.ssidOk ? "fh-ok" : "fh-warn"
+        );
+        setHint(encHint, res.encDesc, res.encState === "ok" ? "fh-ok" : res.encState === "warn" ? "fh-warn" : "fh-bad");
+        setHint(wifiPassHint, res.wpDesc, res.wpState === "ok" ? "fh-ok" : res.wpState === "warn" ? "fh-warn" : "fh-bad");
+
+        if (!gOn) {
+          setHint(guestPassHint, "Спочатку увімкни мережу Guest / IoT вище.", "");
+        } else {
+          setHint(
+            guestPassHint,
+            res.gPassOk ? "Окремий пароль задано коректно." : "Задай окремий пароль від 10 символів (інший, ніж у головному Wi-Fi).",
+            res.gPassOk ? "fh-ok" : "fh-warn"
+          );
+        }
+
+        const dns = dnsSelect.value;
+        setHint(
+          dnsHint,
+          dns === "quad9"
+            ? "Корисно для блокування відомих фішингових/шкідливих доменів. Зауваж: це не замінює HTTPS і не ховає трафік як VPN."
+            : dns === "cf"
+              ? "Швидкий DNS, але без базової фільтрації загроз."
+              : "Провайдер бачить усі доменні запити мережі й зазвичай не блокує фішингові сайти.",
+          dns === "quad9" ? "fh-ok" : ""
+        );
+
+        // Toggle highlights
+        lblAutoFw.className = "toggle-card " + (optAutoFw.checked ? "tc-ok" : "");
+        lblWps.className = "toggle-card " + (optWps.checked ? "tc-bad" : "tc-ok");
+        lblGuestEn.className = "toggle-card " + (gOn ? "tc-ok" : "");
+        lblGuestIso.className = "toggle-card " + (!gOn ? "tc-disabled" : optGuestIso.checked ? "tc-ok" : "");
+        lblGuestNoLan.className = "toggle-card " + (!gOn ? "tc-disabled" : optGuestNoLan.checked ? "tc-ok" : "");
+        lblRemoteWan.className = "toggle-card " + (optRemoteWan.checked ? "tc-bad" : "tc-ok");
+        lblUpnp.className = "toggle-card " + (optUpnp.checked ? "tc-bad" : "tc-ok");
+        lblDmz.className = "toggle-card " + (optDmz.checked ? "tc-bad" : "tc-ok");
+
+        // Compatibility notice
+        const notes = [];
+        if (res.enc === "wpa3_only") {
+          notes.push("Сумісність: чистий WPA3 може не пустити старі принтери чи розумні розетки - для більшості домівок зручніший WPA2/WPA3-Transition.");
+        }
+        if (!optUpnp.checked) {
+          notes.push("Нотатка щодо UPnP: це добре для безпеки; лише якщо якась онлайн-гра чи P2P-сервіс втратить зв'язок, порт відкривають точково вручну.");
+        }
+        if (notes.length > 0) {
+          compatNote.textContent = notes.join(" ");
+          compatNote.classList.remove("hidden");
+        } else {
+          compatNote.classList.add("hidden");
+        }
+
+        // Dots & Vectors
+        setDot(tabDots.sys, res.dots.sys);
+        setDot(tabDots.wifi, res.dots.wifi);
+        setDot(tabDots.guest, res.dots.guest);
+        setDot(tabDots.net, res.dots.net);
+
+        renderVectors(vecRadio, res.radio);
+        renderVectors(vecWan, res.wan);
+      }
+
+      // Tabs
+      tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.tab;
+          tabBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          Object.keys(tabSections).forEach((k) => tabSections[k].classList.toggle("hidden", k !== target));
+        });
+      });
+
+      // Generators
+      genAdminBtn.addEventListener("click", () => { adminPass.value = generateSecret(16); updateUI(); });
+      genWifiBtn.addEventListener("click", () => { mainPass.value = generateSecret(16); updateUI(); });
+      genGuestBtn.addEventListener("click", () => { guestPass.value = generateSecret(14); updateUI(); });
+
+      // Firmware update simulation
+      fwUpdateBtn.addEventListener("click", () => {
+        if (fwUpdated || fwTimer) return;
+        fwUpdateBtn.disabled = true;
+        fwUpdateBtn.textContent = "Оновлення...";
+        fwProgWrap.classList.remove("hidden");
+        let p = 0;
+        fwTimer = setInterval(() => {
+          p += 20;
+          fwProgFill.style.width = `${p}%`;
+          if (p >= 100) {
+            clearInterval(fwTimer);
+            fwTimer = null;
+            fwUpdated = true;
+            fwText.textContent = "Поточна: v2.4.8 (листопад 2026) - актуальна версія безпеки.";
+            fwText.style.color = "var(--accent)";
+            fwUpdateBtn.textContent = "Актуальна";
+            fwProgWrap.classList.add("hidden");
+            updateUI();
+            showToast("[OK] Прошивку оновлено до v2.4.8");
+          }
+        }, 220);
+      });
+
+      // Apply & Reset
+      applyBtn.addEventListener("click", () => {
+        updateUI();
+        if (lastScore >= 85) {
+          showToast(`[OK] Конфіг застосовано (${lastScore}%). Основні вектори закрито.`);
+        } else {
+          showToast(`Застосовано (${lastScore}%). Перевір червоні пункти на радарі справа.`);
+        }
+      });
+
+      resetBtn.addEventListener("click", () => {
+        if (fwTimer) { clearInterval(fwTimer); fwTimer = null; }
+        fwUpdated = false;
+        fwText.textContent = "Поточна: v1.0.2 (квітень 2021) - знайдено критичні оновлення безпеки!";
+        fwText.style.color = "";
+        fwUpdateBtn.disabled = false;
+        fwUpdateBtn.textContent = "Оновити прошивку";
+        fwProgWrap.classList.add("hidden");
+        fwProgFill.style.width = "0%";
+
+        adminUser.value = "admin";
+        adminPass.value = "admin";
+        optAutoFw.checked = false;
+        dnsSelect.value = "isp";
+        mainSsid.value = "TP-Link_48A2_Kv47";
+        encSelect.value = "wep";
+        mainPass.value = "12345678";
+        optWps.checked = true;
+        optGuestEn.checked = false;
+        guestPass.value = "";
+        optGuestIso.checked = false;
+        optGuestNoLan.checked = false;
+        optRemoteWan.checked = true;
+        optUpnp.checked = true;
+        optDmz.checked = true;
+        updateUI();
+        showToast("Параметри скинуто до заводських (0%)");
+      });
+
+      // Live bindings
+      [
+        adminUser, adminPass, optAutoFw, dnsSelect,
+        mainSsid, encSelect, mainPass, optWps,
+        optGuestEn, guestPass, optGuestIso, optGuestNoLan,
+        optRemoteWan, optUpnp, optDmz
+      ].forEach((el) => {
+        el.addEventListener("input", updateUI);
+        el.addEventListener("change", updateUI);
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        if (lastScore < 80) {
+          showToast(`Підніми захист роутера хоча б до 80% (зараз ${lastScore}%)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { score: lastScore });
+        }
+        showToast(`[OK] Вправу #21 (${lastScore}%) збережено у BritvaSec Lab`);
+      });
+
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
