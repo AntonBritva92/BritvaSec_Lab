@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #22: Базовий аудит ІБ (Gap Analysis) - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 18px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .setup-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .mode-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .profile-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .profile-wrap label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .a-select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.81rem;
+      outline: none;
+    }
+    .a-select:focus { border-color: var(--accent); }
+
+    .mode-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-bottom: 16px;
+      padding: 10px 13px;
+      border-radius: 9px;
+      background: #0a1019;
+      border: 1px dashed var(--border-strong);
+    }
+
+    .audit-layout {
+      display: grid;
+      grid-template-columns: 1.42fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Domain Tabs */
+    .domain-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .d-tab {
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .d-tab:hover { border-color: var(--border-strong); color: var(--text); }
+    .d-tab.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--text);
+    }
+
+    .d-tab-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      margin-bottom: 3px;
+    }
+
+    .d-tab-name { font-size: 0.81rem; font-weight: 600; line-height: 1.25; }
+
+    /* Controls List */
+    .controls-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .ctrl-card {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+    }
+
+    .ctrl-card.st-yes { border-left-color: var(--accent); }
+    .ctrl-card.st-partial { border-left-color: var(--warn); }
+    .ctrl-card.st-no { border-left-color: var(--danger); }
+    .ctrl-card.has-mismatch {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(251, 113, 133, 0.05);
+    }
+
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .ctrl-title { font-size: 0.91rem; font-weight: 700; color: var(--text); line-height: 1.35; }
+    .ctrl-code { font-family: var(--font-mono); font-size: 0.7rem; color: var(--info); margin-right: 6px; }
+    .prio-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .p-P0 { color: var(--danger); border-color: rgba(251, 113, 133, 0.4); }
+    .p-P1 { color: var(--warn); border-color: rgba(251, 191, 36, 0.4); }
+    .p-P2 { color: var(--info); border-color: rgba(56, 189, 248, 0.35); }
+
+    .ctrl-desc { font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; margin-bottom: 9px; }
+
+    .claim-line {
+      font-size: 0.78rem;
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .claim-line strong { color: var(--info); font-family: var(--font-mono); font-size: 0.72rem; }
+
+    .ctrl-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-group {
+      display: inline-flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .st-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .st-btn:hover { color: var(--text); }
+    .st-btn.active-yes { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+    .st-btn.active-partial { border-color: var(--warn); background: rgba(251, 191, 36, 0.14); color: var(--warn); }
+    .st-btn.active-no { border-color: var(--danger); background: rgba(251, 113, 133, 0.15); color: var(--danger); }
+
+    .ev-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--info);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .ev-btn:hover { background: rgba(56, 189, 248, 0.2); }
+    .ev-btn.checked { border-color: rgba(0, 229, 160, 0.4); color: var(--accent); background: var(--accent-dim); }
+
+    .evidence-box {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: #070b12;
+      border: 1px solid var(--border-strong);
+      font-size: 0.78rem;
+      line-height: 1.48;
+    }
+
+    .ev-artifact {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #0c1320;
+      border: 1px solid var(--border);
+      margin: 7px 0;
+    }
+
+    .ev-verdict { font-weight: 600; margin-top: 4px; }
+    .ev-v-bad { color: var(--danger); }
+    .ev-v-warn { color: var(--warn); }
+    .ev-v-ok { color: var(--accent); }
+
+    .mismatch-tip {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--danger);
+      font-family: var(--font-mono);
+    }
+
+    /* Right Dashboard */
+    .score-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .score-num { font-family: var(--font-mono); font-size: 2.2rem; font-weight: 700; line-height: 1; }
+    .score-lbl { font-size: 0.88rem; font-weight: 600; }
+
+    .mini-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .ms-cell {
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      text-align: center;
+    }
+    .ms-cell span { display: block; font-size: 0.66rem; color: var(--text-muted); margin-bottom: 2px; }
+    .ms-cell strong { font-size: 0.92rem; }
+
+    .gap-alert {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(251, 113, 133, 0.1);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      font-size: 0.77rem;
+      color: var(--danger);
+      line-height: 1.42;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 10px;
+    }
+
+    .d-bar-row { font-size: 0.78rem; }
+    .d-bar-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+    .d-bar-head span:last-child { font-family: var(--font-mono); }
+
+    .mini-track {
+      height: 6px;
+      border-radius: 4px;
+      background: var(--bg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .mini-fill { height: 100%; border-radius: 4px; transition: width 0.2s ease; }
+
+    .rm-group { margin-top: 10px; }
+    .rm-head {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .rm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+    }
+    .rm-item {
+      padding: 6px 9px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      line-height: 1.38;
+    }
+
+    .export-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .md-preview {
+      margin-top: 10px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 11px;
+      border-radius: 8px;
+      background: #070b12;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      color: #cbd5e1;
+      word-break: break-word;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      min-height: 18px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 960px) {
+      .audit-layout { grid-template-columns: 1fr; }
+      .domain-tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .domain-tabs, .export-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        100% локально у браузері - звіт формується без сервера
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l3">ВПРАВА #22 - Рівень 3: Механіки</span>
+      </div>
+      <h1>Базовий аудит ІБ (Gap Analysis)</h1>
+      <p>
+        Оціни зрілість малого бізнесу по 6 доменах (орієнтир на базові практики ISO/IEC 27001 та CIS Controls IG1).
+        У тренувальному кейсі не вір словам на слово - відкривай артефакти через <strong>«Перевірити доказ»</strong>, коригуй реальний статус і експортуй план виправлень у Markdown.
+      </p>
+    </header>
+
+    <section class="setup-bar">
+      <div class="mode-group">
+        <button type="button" class="mode-btn active" id="modeDemoBtn">Кейс компанії (з доказами)</button>
+        <button type="button" class="mode-btn" id="modeSelfBtn">Свій аудит (з нуля)</button>
+        <button type="button" class="mode-btn" id="resetModeBtn">Скинути</button>
+      </div>
+
+      <div class="profile-wrap">
+        <label for="profileSelect">Профіль бізнесу:</label>
+        <select id="profileSelect" class="a-select">
+          <option value="agency">IT / Digital-агенція (~25 осіб)</option>
+          <option value="ecom">Онлайн-магазин (~35 осіб)</option>
+          <option value="clinic">Приватна клініка / сервіс (~30 осіб)</option>
+        </select>
+      </div>
+    </section>
+
+    <div class="mode-note" id="modeNote"></div>
+
+    <div class="audit-layout">
+      <main>
+        <div class="domain-tabs" id="domainTabs"></div>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;">
+            <h2 id="domainTitle" style="font-size: 1.05rem;">-</h2>
+            <span id="domainWeight" style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--info);">-</span>
+          </div>
+          <p id="domainDesc" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;"></p>
+
+          <div class="controls-list" id="controlsList"></div>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px;">Зважена зрілість ІБ</div>
+          <div class="score-head">
+            <div class="score-num" id="scoreVal">-</div>
+            <div class="score-lbl" id="scoreLabel">-</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="scoreFill" style="width: 0%;"></div>
+          </div>
+
+          <div class="mini-stats">
+            <div class="ms-cell"><span>Оцінено</span><strong id="metaEval">0 / 18</strong></div>
+            <div class="ms-cell"><span>Докази</span><strong id="metaEv">0 / 9</strong></div>
+            <div class="ms-cell"><span>Розбіжностей</span><strong id="metaGap">0</strong></div>
+          </div>
+
+          <div id="gapAlert" class="gap-alert hidden"></div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Зрілість по 6 доменах</h2>
+          <div class="bar-list" id="domainBars"></div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.96rem;">Пріоритетний план виправлень</h2>
+          <div id="roadmapWrap"></div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.95rem; margin-bottom: 8px;">Експорт звіту (Markdown)</h2>
+          <div class="export-row">
+            <button type="button" class="btn btn-primary" id="downloadMdBtn" style="font-size: 0.8rem; padding: 9px 10px;">
+              Скачати .md звіт
+            </button>
+            <button type="button" class="btn" id="copyMdBtn" style="font-size: 0.8rem; padding: 9px 10px;">
+              Скопіювати MD
+            </button>
+          </div>
+          <button type="button" class="btn" id="previewMdBtn" style="width: 100%; font-size: 0.78rem; padding: 7px 10px;">
+            Показати прев'ю Markdown-звіту
+          </button>
+          <pre id="mdPreview" class="md-preview hidden"></pre>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "22-ib-audit";
+
+      const PROFILES = {
+        agency: {
+          name: "IT / Digital-агенція (~25 осіб)",
+          weights: { assets: 1.0, iam: 1.4, backup: 1.1, endpoint: 1.2, people: 1.1, ir: 1.0 }
+        },
+        ecom: {
+          name: "Онлайн-магазин (~35 осіб)",
+          weights: { assets: 1.0, iam: 1.2, backup: 1.4, endpoint: 1.0, people: 1.0, ir: 1.3 }
+        },
+        clinic: {
+          name: "Приватна клініка / сервіс (~30 осіб)",
+          weights: { assets: 1.1, iam: 1.3, backup: 1.4, endpoint: 1.2, people: 1.3, ir: 1.0 }
+        }
+      };
+
+      const DOMAINS = [
+        { id: "assets", short: "Активи", title: "1. Активи та інвентаризація", desc: "Неможливо захистити те, про існування чого команда не знає." },
+        { id: "iam", short: "Доступи", title: "2. Доступи та MFA", desc: "Хто має доступ до пошти, хмарних баз і що відбувається після звільнення." },
+        { id: "backup", short: "Бекапи", title: "3. Резервування та DRP", desc: "Здатність відновити роботу після шифрувальника, збою або помилки." },
+        { id: "endpoint", short: "Пристрої", title: "4. Кінцеві точки й оновлення", desc: "Стан ноутбуків, дисків, браузерів та офісного мережевого обладнання." },
+        { id: "people", short: "Люди", title: "5. Люди, процеси та фізика", desc: "Робочі звички, AI-політика та базовий фізичний захист офісу." },
+        { id: "ir", short: "Інциденти", title: "6. Моніторинг та реагування", desc: "Логи входів, живі контакти реагування та ревізія підрядників." }
+      ];
+
+      const CONTROLS = [
+        // 1. Assets
+        {
+          id: "a1", domain: "assets", code: "AST-01", prio: "P1", horizon: "30 днів",
+          title: "Актуальний реєстр ноутбуків і хмарних сервісів (SaaS)",
+          desc: "Ведеться перелік робочого заліза, власників та ключових корпоративних підписок.",
+          action: "Оновити інвентаризацію техніки й SaaS із відповідальними власниками",
+          claimed: "yes",
+          claimText: "«Ведемо табличку ще з минулого року, наче все туди вписуємо.»",
+          evidence: {
+            label: "Витяг таблиці Inventory_2025.xlsx",
+            artifact: "Last modified: 11 months ago\nLaptops listed: 19 | DHCP active corporate devices: 25\nMissing SaaS: Figma Team, Make.com, Sentry",
+            actual: "partial",
+            finding: "Реєстр застарів: у ньому бракує 6 робочих ноутбуків і мінімум 3 платних сервісів із даними клієнтів. Чесний статус - Частково."
+          }
+        },
+        {
+          id: "a2", domain: "assets", code: "AST-02", prio: "P1", horizon: "30 днів",
+          title: "Облік прав адміністратора та заборона неліцензійного ПЗ",
+          desc: "Співробітники не ставлять довільні кряки й плагіни з інтернету на робочі ПК.",
+          action: "Перевірити локальних адмінів на ПК і скласти список дозволеного софту",
+          claimed: "yes",
+          claimText: "«У нас команда адекватна, ніхто ліві програми не качає.»"
+        },
+        {
+          id: "a3", domain: "assets", code: "AST-03", prio: "P0", horizon: "0-7 днів",
+          title: "Карта критичних даних (де лежать фінанси й база клієнтів)",
+          desc: "Визначено 3-5 головних сховищ із персональними чи фінансовими даними.",
+          action: "Зафіксувати реєстр критичних баз, доступів і власників даних",
+          claimed: "yes",
+          claimText: "«Керівник і бухгалтер точно знають, які папки найважливіші.»"
+        },
+
+        // 2. IAM
+        {
+          id: "i1", domain: "iam", code: "IAM-01", prio: "P0", horizon: "0-7 днів",
+          title: "Обов'язкове MFA на пошту, хмару та VPN (без винятків)",
+          desc: "Другий фактор увімкнений для всіх користувачів і особливо для адміністраторів.",
+          action: "Примусово увімкнути TOTP/Passkey для 100% акаунтів, включно зі спільними скриньками",
+          claimed: "yes",
+          claimText: "«Звісно, ми ще торік усім сказали підключити 2FA!»",
+          evidence: {
+            label: "Експорт Admin Console (MFA Enrollment)",
+            artifact: "Total accounts: 28 | MFA Enforced: NO (optional)\n- info@company.ua (shared): MFA=OFF\n- cfo.reserve@company.ua: MFA=OFF\n- vpn.contractor1: MFA=OFF (SMS legacy)",
+            actual: "no",
+            finding: "Політика лише на словах: MFA не примусовий, а спільна пошта, резервний акаунт CFO і підрядник сидять без захисту. Чесний статус - Немає."
+          }
+        },
+        {
+          id: "i2", domain: "iam", code: "IAM-02", prio: "P0", horizon: "0-7 днів",
+          title: "Офбординг: блокування доступів у день звільнення",
+          desc: "Існує чек-лист відкликання пошти, месенджерів, дисків і API-токенів.",
+          action: "Запровадити чек-лист офбордингу HR -> IT із відкликанням активних сесій",
+          claimed: "yes",
+          claimText: "«Коли хтось іде, ми одразу забираємо ноутбук і міняємо пароль на пошті.»",
+          evidence: {
+            label: "Аудит-лог Google Workspace / Drive",
+            artifact: "HR status: o.petrenko (Звільнений 2 міс. тому)\nActive account: ENABLED\nLast OAuth token use: 3 days ago (Canva + Shared Drive 'Clients_2026')",
+            actual: "no",
+            finding: "Звільнений працівник досі має активний OAuth-доступ до робочої папки клієнтів. Чесний статус - Немає."
+          }
+        },
+        {
+          id: "i3", domain: "iam", code: "IAM-03", prio: "P1", horizon: "30 днів",
+          title: "Принцип мінімальних прав та менеджер паролів замість таблиць",
+          desc: "Немає файлів passwords.xlsx; корпоративні паролі зберігаються в менеджері.",
+          action: "Впровадити командний менеджер паролів і прибрати спільні файли з логінами",
+          claimed: "partial",
+          claimText: "«Частина паролів у менеджері, але кілька ще лежать у закріпленому чаті.»"
+        },
+
+        // 3. Backups
+        {
+          id: "b1", domain: "backup", code: "BKP-01", prio: "P0", horizon: "0-7 днів",
+          title: "Схема бекапів 3-2-1 з офлайн або імутабельною копією",
+          desc: "Критичні дані мають ізольовану копію, недоступну для шифрувальника.",
+          action: "Додати ізольований бекап (Object Lock / версіонування або air-gapped диск)",
+          claimed: "yes",
+          claimText: "«У нас Google Drive синхронізується, плюс бухгалтер купила USB-диск.»",
+          evidence: {
+            label: "Фото робочого місця та налаштування Drive",
+            artifact: "Drive mode: Mirror sync (no Object Lock)\nExternal HDD (1TB): plugged into USB port 24/7\nSeparate provider backup: NONE",
+            actual: "partial",
+            finding: "Синхронізація і постійно підключений USB-диск не переживуть шифрувальник (детальніше - Вправа #15). Чесний статус - Частково."
+          }
+        },
+        {
+          id: "b2", domain: "backup", code: "BKP-02", prio: "P0", horizon: "0-7 днів",
+          title: "Тестове відновлення з бекапу за останні 90 днів",
+          desc: "Хтось реально розгортав резервну копію і бачить алерти про збої завдань.",
+          action: "Виправити помилку бекапу, налаштувати алерти та робити квартальний тест відновлення",
+          claimed: "yes",
+          claimText: "«Скрипт щоночі працює сам, ми туди не ліземо, щоб не зламати.»",
+          evidence: {
+            label: "Журнал завдань backup-cron.log",
+            artifact: "2026-12-05 03:00 ERROR Permission denied (EXIT_CODE=2)\n...\n2026-12-22 03:00 ERROR Permission denied (EXIT_CODE=2)\nLast successful archive: 17 days ago",
+            actual: "no",
+            finding: "Бекапи падають 17 днів поспіль, але сповіщення ніхто не читає. Фактично свіжої робочої копії немає. Чесний статус - Немає."
+          }
+        },
+        {
+          id: "b3", domain: "backup", code: "BKP-03", prio: "P2", horizon: "90 днів",
+          title: "Опис цілей відновлення (RTO/RPO) і пріоритет сервісів",
+          desc: "Погоджено, скільки годин простою допустимо і що відновлювати першим.",
+          action: "Прописати 1-сторінковий DRP із пріоритетом відновлення сервісів",
+          claimed: "no",
+          claimText: "«На папері не записували - якщо що, розберемося по ходу.»"
+        },
+
+        // 4. Endpoints
+        {
+          id: "e1", domain: "endpoint", code: "END-01", prio: "P0", horizon: "0-7 днів",
+          title: "Повне шифрування дисків (BitLocker / FileVault) на ноутбуках",
+          desc: "У разі крадіжки вимкненого ноутбука дані неможливо прочитати напряму.",
+          action: "Увімкнути BitLocker/FileVault і зберегти ключі відновлення в захищеному сховищі",
+          claimed: "yes",
+          claimText: "«Так, при видачі ноутбуків IT-спеціаліст вмикав шифрування кожному.»",
+          evidence: {
+            label: "Звіт MDM / Device Compliance",
+            artifact: "Managed laptops: 25\nDisk Encryption Enabled: 25 / 25\nRecovery keys escrowed: YES (last sync: today)",
+            actual: "yes",
+            finding: "Підтверджено артефактом: усі 25 корпоративних ноутбуків реально зашифровані, ключі збережено. Залишаємо статус Є."
+          }
+        },
+        {
+          id: "e2", domain: "endpoint", code: "END-02", prio: "P0", horizon: "0-7 днів",
+          title: "Регулярні оновлення ОС, браузерів і офісного роутера",
+          desc: "Немає пристроїв зі старою прошивкою або відкритими панелями на WAN.",
+          action: "Оновити прошивку роутера, закрити Remote WAN і ввімкнути автооновлення на ПК",
+          claimed: "partial",
+          claimText: "«Ноутбуки ніби самі оновлюються, а роутер працює стабільно - не чіпаємо.»",
+          evidence: {
+            label: "Сканування периметра та статус ОС",
+            artifact: "Office Router FW: v1.0.4 (2021) | WAN Admin TCP/8080: OPEN\nLaptops pending critical OS patch > 60 days: 4 of 25",
+            actual: "no",
+            finding: "Критичний ризик на периметрі: старий роутер відкритий в інтернет, плюс 4 ПК без патчів понад 2 місяці. Чесний статус - Немає."
+          }
+        },
+        {
+          id: "e3", domain: "endpoint", code: "END-03", prio: "P1", horizon: "30 днів",
+          title: "Централізований антивірус / EDR на робочих станціях",
+          desc: "Керівник бачить стан захисту ПК в одній консолі, а не запитує в чаті.",
+          action: "Встановити централізований AV/EDR із базовими сповіщеннями про загрози",
+          claimed: "yes",
+          claimText: "«У всіх стоїть стандартний захист Windows, цього ж вистачає?»"
+        },
+
+        // 5. People & Physical
+        {
+          id: "p1", domain: "people", code: "PPL-01", prio: "P1", horizon: "30 днів",
+          title: "Короткий тренінг і тестові симуляції фішингу",
+          desc: "Команда знає, як реагувати на дивні листи, QR-коди та дзвінки «від директора».",
+          action: "Запустити базовий інструктаж + квартальний фішинг-тест (без штрафів)",
+          claimed: "no",
+          claimText: "«Тренінгів ще не робили, обмежуємося порадами в робочому чаті.»"
+        },
+        {
+          id: "p2", domain: "people", code: "PPL-02", prio: "P1", horizon: "30 днів",
+          title: "Коротка AI-політика (які дані можна/не можна вставляти в чат-боти)",
+          desc: "Співробітники розуміють ризик Shadow AI і мають безпечну робочу альтернативу.",
+          action: "Затвердити 1-сторінкові правила роботи з AI та погодити корпоративний тариф",
+          claimed: "no",
+          claimText: "«Кожен користується своїм безкоштовним ботом, правил поки немає.»"
+        },
+        {
+          id: "p3", domain: "people", code: "PPL-03", prio: "P2", horizon: "90 днів",
+          title: "Фізична безпека: блокування екрана, шафа з мережею, гостьовий Wi-Fi",
+          desc: "Відвідувачі не потрапляють у LAN компанії та не бачать чужі монітори.",
+          action: "Налаштувати автоблок екрана (5 хв), замок на шафу та окрему гостьову мережу",
+          claimed: "yes",
+          claimText: "«Гостей садимо на окремий Wi-Fi, шафа закривається, екрани гаснуть самі.»",
+          evidence: {
+            label: "Фізичний обхід офісу (Walkthrough Log)",
+            artifact: "Screen lock timeout GPO: 5 min\nGuest Wi-Fi: VLAN 20 (isolated from LAN)\nNetwork rack: locked, key with office manager",
+            actual: "yes",
+            finding: "Підтверджено обходом: автоблокування працює, гостьовий Wi-Fi ізольовано, доступ до шафи обмежено. Залишаємо статус Є."
+          }
+        },
+
+        // 6. IR & Monitoring
+        {
+          id: "r1", domain: "ir", code: "IRS-01", prio: "P1", horizon: "30 днів",
+          title: "Збереження логів входів і алерти про підозрілу активність",
+          desc: "У пошті, хмарі та VPN увімкнено аудит-логи мінімум на 90 днів і базові сповіщення.",
+          action: "Увімкнути алерти про входи з нових країн, зміну ролей адміна і злам MFA",
+          claimed: "partial",
+          claimText: "«Логи десь пишуться в Google, але алерти ми не налаштовували.»"
+        },
+        {
+          id: "r2", domain: "ir", code: "IRS-02", prio: "P0", horizon: "0-7 днів",
+          title: "Актуальний план реагування на інциденти (контакт поза поштою)",
+          desc: "Команда знає, кому телефонувати при підозрі на шифрувальник або злам акаунта.",
+          action: "Оновити 1-сторінковий IR-чек-лист із живими контактами (Signal/телефон) поза поштою",
+          claimed: "yes",
+          claimText: "«Є регламент на диску, там усе розписано на випадок НП.»",
+          evidence: {
+            label: "Файл Incident_Response_2024.pdf",
+            artifact: "Document date: Feb 2024\nEmergency contact: +380 XX XXX 44 10 (ex-sysadmin, left 1 year ago)\nEscalation channel: #sec-alerts (Slack workspace deleted)",
+            actual: "no",
+            finding: "Регламент мертвий: контакт веде на звільненого адміна, а канал видалено. У реальній кризі команда втратить час. Чесний статус - Немає."
+          }
+        },
+        {
+          id: "r3", domain: "ir", code: "IRS-03", prio: "P2", horizon: "90 днів",
+          title: "Щорічний перегляд підрядників та зовнішніх API-ключів",
+          desc: "Токени інтеграцій і доступи агентств переглядаються та ротуються.",
+          action: "Скласти список сторонніх інтеграцій і відкликати неактивні API-ключі",
+          claimed: "no",
+          claimText: "«Поки все працює - ключі й доступи підрядників не чіпали.»"
+        }
+      ];
+
+      // DOM
+      const modeDemoBtn = document.getElementById("modeDemoBtn");
+      const modeSelfBtn = document.getElementById("modeSelfBtn");
+      const resetModeBtn = document.getElementById("resetModeBtn");
+      const profileSelect = document.getElementById("profileSelect");
+      const modeNote = document.getElementById("modeNote");
+      const domainTabs = document.getElementById("domainTabs");
+      const domainTitle = document.getElementById("domainTitle");
+      const domainWeight = document.getElementById("domainWeight");
+      const domainDesc = document.getElementById("domainDesc");
+      const controlsList = document.getElementById("controlsList");
+      const scoreVal = document.getElementById("scoreVal");
+      const scoreLabel = document.getElementById("scoreLabel");
+      const scoreFill = document.getElementById("scoreFill");
+      const metaEval = document.getElementById("metaEval");
+      const metaEv = document.getElementById("metaEv");
+      const metaGap = document.getElementById("metaGap");
+      const gapAlert = document.getElementById("gapAlert");
+      const domainBars = document.getElementById("domainBars");
+      const roadmapWrap = document.getElementById("roadmapWrap");
+      const downloadMdBtn = document.getElementById("downloadMdBtn");
+      const copyMdBtn = document.getElementById("copyMdBtn");
+      const previewMdBtn = document.getElementById("previewMdBtn");
+      const mdPreview = document.getElementById("mdPreview");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      const TOTAL_EVIDENCE = CONTROLS.filter((c) => c.evidence).length;
+      const VAL_MAP = { yes: 2, partial: 1, no: 0 };
+
+      let mode = "demo"; // 'demo' | 'self'
+      let activeDomain = "assets";
+      let answers = {}; // ctrlId -> 'yes' | 'partial' | 'no' | null
+      let evidenceChecked = new Set();
+      let openEvidence = new Set();
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3200);
+      }
+
+      function initState(nextMode) {
+        mode = nextMode;
+        answers = {};
+        evidenceChecked = new Set();
+        openEvidence = new Set();
+
+        CONTROLS.forEach((c) => {
+          answers[c.id] = mode === "demo" ? c.claimed : null;
+        });
+
+        modeDemoBtn.classList.toggle("active", mode === "demo");
+        modeSelfBtn.classList.toggle("active", mode === "self");
+
+        if (mode === "demo") {
+          modeNote.textContent = "Режим тренування: статуси заповнені так, як їх описав керівник «на словах» (~69%). Натискай «Перевірити доказ» на 9 пунктах (у різних доменах), знаходь розбіжності й коригуй реальний статус.";
+        } else {
+          modeNote.textContent = "Режим власного аудиту: усі пункти очищені. Пройдися по 6 доменах для свого бізнесу або команди, вистав чесні оцінки та скачай готовий план виправлень у форматі Markdown (.md).";
+        }
+
+        renderAll();
+      }
+
+      function isMismatch(ctrl) {
+        if (mode !== "demo" || !ctrl.evidence) return false;
+        const curr = answers[ctrl.id];
+        if (!curr) return false;
+        return VAL_MAP[curr] > VAL_MAP[ctrl.evidence.actual];
+      }
+
+      function calcMetrics() {
+        const profile = PROFILES[profileSelect.value];
+        const weights = profile.weights;
+
+        let evaluatedCount = 0;
+        let weightedEarned = 0;
+        let weightedMax = 0;
+        let mismatchUnchecked = 0;
+        let mismatchChecked = 0;
+
+        const domainStats = {};
+        DOMAINS.forEach((d) => {
+          const dControls = CONTROLS.filter((c) => c.domain === d.id);
+          let dEarned = 0;
+          let dMax = 0;
+          let dEval = 0;
+          dControls.forEach((c) => {
+            const st = answers[c.id];
+            if (st) {
+              evaluatedCount++;
+              dEval++;
+              dEarned += VAL_MAP[st];
+              dMax += 2;
+            }
+            if (isMismatch(c)) {
+              if (evidenceChecked.has(c.id)) mismatchChecked++;
+              else mismatchUnchecked++;
+            }
+          });
+          const pct = dMax > 0 ? Math.round((dEarned / dMax) * 100) : 0;
+          domainStats[d.id] = { pct, evalCount: dEval, total: dControls.length, weight: weights[d.id] };
+
+          if (dMax > 0) {
+            weightedEarned += (dEarned / dMax) * weights[d.id];
+            weightedMax += weights[d.id];
+          }
+        });
+
+        const score = weightedMax > 0 ? Math.round((weightedEarned / weightedMax) * 100) : 0;
+        return {
+          score,
+          evaluatedCount,
+          domainStats,
+          mismatchUnchecked,
+          mismatchChecked,
+          mismatchTotal: mismatchUnchecked + mismatchChecked
+        };
+      }
+
+      function gradeInfo(score, evalCount) {
+        if (evalCount === 0) return { label: "Очікування", color: "var(--text-muted)" };
+        if (score >= 80) return { label: "Зрілий базовий рівень", color: "var(--accent)" };
+        if (score >= 60) return { label: "Керований (є прогалини)", color: "var(--info)" };
+        if (score >= 40) return { label: "Фрагментарний", color: "var(--warn)" };
+        return { label: "Критичний ризик", color: "var(--danger)" };
+      }
+
+      function getRoadmap() {
+        const gaps = CONTROLS.filter((c) => answers[c.id] === "no" || answers[c.id] === "partial");
+        const orderPrio = { P0: 0, P1: 1, P2: 2 };
+        const orderStat = { no: 0, partial: 1 };
+        gaps.sort((a, b) => (orderPrio[a.prio] - orderPrio[b.prio]) || (orderStat[answers[a.id]] - orderStat[answers[b.id]]));
+
+        return {
+          P0: gaps.filter((c) => c.prio === "P0"),
+          P1: gaps.filter((c) => c.prio === "P1"),
+          P2: gaps.filter((c) => c.prio === "P2")
+        };
+      }
+
+      function buildMarkdownReport() {
+        const profile = PROFILES[profileSelect.value];
+        const m = calcMetrics();
+        const grade = gradeInfo(m.score, m.evaluatedCount);
+        const rm = getRoadmap();
+        const dateStr = new Date().toISOString().slice(0, 10);
+
+        const lines = [];
+        lines.push(`# Звіт базового аудиту ІБ (Gap Analysis)`);
+        lines.push(``);
+        lines.push(`- **Дата:** ${dateStr}`);
+        lines.push(`- **Профіль бізнесу:** ${profile.name}`);
+        lines.push(`- **Режим:** ${mode === "demo" ? "Тренувальний кейс із доказами" : "Самостійний аудит"}`);
+        lines.push(`- **Зважена зрілість:** ${m.score}% (${grade.label})`);
+        lines.push(`- **Оцінено контролів:** ${m.evaluatedCount} / ${CONTROLS.length}`);
+        if (mode === "demo") {
+          lines.push(`- **Перевірено доказів:** ${evidenceChecked.size} / ${TOTAL_EVIDENCE}`);
+        }
+        lines.push(``);
+        lines.push(`## 1. Оцінка по доменах`);
+        lines.push(``);
+        lines.push(`| Домен | Вага | Зрілість | Оцінено |`);
+        lines.push(`| :--- | :---: | :---: | :---: |`);
+        DOMAINS.forEach((d) => {
+          const ds = m.domainStats[d.id];
+          lines.push(`| ${d.title} | x${ds.weight.toFixed(1)} | ${ds.pct}% | ${ds.evalCount}/${ds.total} |`);
+        });
+        lines.push(``);
+
+        if (mode === "demo" && evidenceChecked.size > 0) {
+          lines.push(`## 2. Висновки перевірки доказів`);
+          lines.push(``);
+          CONTROLS.filter((c) => c.evidence && evidenceChecked.has(c.id)).forEach((c) => {
+            lines.push(`- **${c.code} (${c.title}):** ${c.evidence.finding}`);
+          });
+          lines.push(``);
+        }
+
+        lines.push(`## 3. Пріоритетний план виправлень`);
+        lines.push(``);
+        [
+          { key: "P0", label: "P0 - Швидкі та критичні (0-7 днів)" },
+          { key: "P1", label: "P1 - Системний фундамент (30 днів)" },
+          { key: "P2", label: "P2 - Розвиток процесів (90 днів)" }
+        ].forEach((grp) => {
+          lines.push(`### ${grp.label}`);
+          if (rm[grp.key].length === 0) {
+            lines.push(`- Прогалин у цій групі не зафіксовано.`);
+          } else {
+            rm[grp.key].forEach((c) => {
+              const stLabel = answers[c.id] === "no" ? "Немає" : "Частково";
+              lines.push(`- [ ] **${c.code}** (${stLabel}): ${c.action}`);
+            });
+          }
+          lines.push(``);
+        });
+
+        lines.push(`---`);
+        lines.push(`*Згенеровано локально у BritvaSec Lab (Вправа #22). Базовий Gap Analysis орієнтований на принципи ISO/IEC 27001 / CIS Controls IG1 і не замінює формальний сертифікаційний аудит.*`);
+        return lines.join("\n");
+      }
+
+      function renderTabs(m) {
+        domainTabs.innerHTML = "";
+        DOMAINS.forEach((d) => {
+          const ds = m.domainStats[d.id];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "d-tab" + (d.id === activeDomain ? " active" : "");
+
+          const top = document.createElement("div");
+          top.className = "d-tab-top";
+          const code = document.createElement("span");
+          code.textContent = `x${ds.weight.toFixed(1)}`;
+          const pct = document.createElement("span");
+          pct.textContent = ds.evalCount > 0 ? `${ds.pct}%` : "-";
+          pct.style.color = ds.evalCount === 0
+            ? "var(--text-muted)"
+            : ds.pct >= 75 ? "var(--accent)" : ds.pct >= 45 ? "var(--warn)" : "var(--danger)";
+          top.appendChild(code);
+          top.appendChild(pct);
+
+          const nm = document.createElement("div");
+          nm.className = "d-tab-name";
+          nm.textContent = d.short;
+
+          btn.appendChild(top);
+          btn.appendChild(nm);
+          btn.addEventListener("click", () => {
+            activeDomain = d.id;
+            renderAll();
+          });
+          domainTabs.appendChild(btn);
+        });
+      }
+
+      function renderControls() {
+        const d = DOMAINS.find((x) => x.id === activeDomain);
+        const profile = PROFILES[profileSelect.value];
+        domainTitle.textContent = d.title;
+        domainWeight.textContent = `Вага для профілю: x${profile.weights[d.id].toFixed(1)}`;
+        domainDesc.textContent = d.desc;
+
+        controlsList.innerHTML = "";
+        CONTROLS.filter((c) => c.domain === activeDomain).forEach((c) => {
+          const curr = answers[c.id];
+          const hasEv = mode === "demo" && Boolean(c.evidence);
+          const evOpen = openEvidence.has(c.id);
+          const evSeen = evidenceChecked.has(c.id);
+          const showMismatch = evSeen && isMismatch(c);
+
+          const card = document.createElement("div");
+          let cls = "ctrl-card";
+          if (curr) cls += ` st-${curr}`;
+          if (showMismatch) cls += " has-mismatch";
+          card.className = cls;
+
+          const head = document.createElement("div");
+          head.className = "ctrl-head";
+          const title = document.createElement("div");
+          title.className = "ctrl-title";
+          const code = document.createElement("span");
+          code.className = "ctrl-code";
+          code.textContent = c.code;
+          title.appendChild(code);
+          title.appendChild(document.createTextNode(c.title));
+
+          const prio = document.createElement("span");
+          prio.className = `prio-tag p-${c.prio}`;
+          prio.textContent = `${c.prio} | ${c.horizon}`;
+          head.appendChild(title);
+          head.appendChild(prio);
+
+          const desc = document.createElement("div");
+          desc.className = "ctrl-desc";
+          desc.textContent = c.desc;
+
+          card.appendChild(head);
+          card.appendChild(desc);
+
+          if (mode === "demo") {
+            const claim = document.createElement("div");
+            claim.className = "claim-line";
+            const k = document.createElement("strong");
+            k.textContent = "Слова керівника: ";
+            claim.appendChild(k);
+            claim.appendChild(document.createTextNode(c.claimText));
+            card.appendChild(claim);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "ctrl-actions";
+
+          const stGroup = document.createElement("div");
+          stGroup.className = "status-group";
+          [
+            { id: "yes", label: "Є" },
+            { id: "partial", label: "Частково" },
+            { id: "no", label: "Немає" }
+          ].forEach((opt) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "st-btn" + (curr === opt.id ? ` active-${opt.id}` : "");
+            b.textContent = opt.label;
+            b.addEventListener("click", () => {
+              answers[c.id] = opt.id;
+              renderAll();
+            });
+            stGroup.appendChild(b);
+          });
+          actions.appendChild(stGroup);
+
+          if (hasEv) {
+            const eb = document.createElement("button");
+            eb.type = "button";
+            eb.className = "ev-btn" + (evSeen ? " checked" : "");
+            eb.textContent = evOpen
+              ? "Сховати доказ"
+              : evSeen ? "[OK] Доказ перевірено" : "Перевірити доказ";
+            eb.addEventListener("click", () => {
+              evidenceChecked.add(c.id);
+              if (openEvidence.has(c.id)) openEvidence.delete(c.id);
+              else openEvidence.add(c.id);
+              renderAll();
+            });
+            actions.appendChild(eb);
+          }
+
+          card.appendChild(actions);
+
+          if (hasEv && evOpen) {
+            const evBox = document.createElement("div");
+            evBox.className = "evidence-box";
+            const evTitle = document.createElement("strong");
+            evTitle.style.color = "var(--info)";
+            evTitle.textContent = "Артефакт: " + c.evidence.label;
+
+            const pre = document.createElement("div");
+            pre.className = "ev-artifact";
+            pre.textContent = c.evidence.artifact;
+
+            const verd = document.createElement("div");
+            const vCls = c.evidence.actual === "yes" ? "ev-v-ok" : c.evidence.actual === "partial" ? "ev-v-warn" : "ev-v-bad";
+            verd.className = "ev-verdict " + vCls;
+            verd.textContent = c.evidence.finding;
+
+            evBox.appendChild(evTitle);
+            evBox.appendChild(pre);
+            evBox.appendChild(verd);
+            card.appendChild(evBox);
+          }
+
+          if (showMismatch) {
+            const tip = document.createElement("div");
+            tip.className = "mismatch-tip";
+            tip.textContent = `[!] Оцінка завищена відносно доказу. Скоригуй статус на реальний.`;
+            card.appendChild(tip);
+          }
+
+          controlsList.appendChild(card);
+        });
+      }
+
+      function renderSidebar(m) {
+        const g = gradeInfo(m.score, m.evaluatedCount);
+        scoreVal.textContent = m.evaluatedCount > 0 ? `${m.score}%` : "-";
+        scoreVal.style.color = g.color;
+        scoreLabel.textContent = g.label;
+        scoreLabel.style.color = g.color;
+        scoreFill.style.width = `${m.evaluatedCount > 0 ? m.score : 0}%`;
+
+        metaEval.textContent = `${m.evaluatedCount} / ${CONTROLS.length}`;
+        metaEv.textContent = mode === "demo" ? `${evidenceChecked.size} / ${TOTAL_EVIDENCE}` : "Н/Д";
+        metaGap.textContent = mode === "demo" ? String(m.mismatchChecked) : "-";
+        metaGap.style.color = m.mismatchChecked > 0 ? "var(--danger)" : "var(--accent)";
+
+        if (mode === "demo" && m.mismatchChecked > 0) {
+          gapAlert.textContent = `Увага: ${m.mismatchChecked} контроль(ів) досі позначено вище, ніж показує перевірений доказ. Онови статуси, щоб отримати реальну картину.`;
+          gapAlert.classList.remove("hidden");
+        } else if (mode === "demo" && evidenceChecked.size < TOTAL_EVIDENCE) {
+          gapAlert.textContent = `Перевірено ${evidenceChecked.size}/${TOTAL_EVIDENCE} доказів. На словах усе виглядає краще, ніж є насправді - пройдися по всіх 6 доменах.`;
+          gapAlert.classList.remove("hidden");
+        } else {
+          gapAlert.classList.add("hidden");
+        }
+
+        // Domain bars
+        domainBars.innerHTML = "";
+        DOMAINS.forEach((d) => {
+          const ds = m.domainStats[d.id];
+          const row = document.createElement("div");
+          row.className = "d-bar-row";
+
+          const head = document.createElement("div");
+          head.className = "d-bar-head";
+          const nm = document.createElement("span");
+          nm.textContent = d.short;
+          const pct = document.createElement("span");
+          pct.textContent = ds.evalCount > 0 ? `${ds.pct}%` : "-";
+          const col = ds.evalCount === 0
+            ? "var(--border-strong)"
+            : ds.pct >= 75 ? "var(--accent)" : ds.pct >= 45 ? "var(--warn)" : "var(--danger)";
+          pct.style.color = ds.evalCount === 0 ? "var(--text-muted)" : col;
+          head.appendChild(nm);
+          head.appendChild(pct);
+
+          const track = document.createElement("div");
+          track.className = "mini-track";
+          const fill = document.createElement("div");
+          fill.className = "mini-fill";
+          fill.style.width = `${ds.evalCount > 0 ? ds.pct : 0}%`;
+          fill.style.background = col;
+          track.appendChild(fill);
+
+          row.appendChild(head);
+          row.appendChild(track);
+          domainBars.appendChild(row);
+        });
+
+        // Roadmap
+        const rm = getRoadmap();
+        roadmapWrap.innerHTML = "";
+        const groups = [
+          { key: "P0", title: "P0 - 0-7 днів (критично)", color: "var(--danger)" },
+          { key: "P1", title: "P1 - 30 днів (фундамент)", color: "var(--warn)" },
+          { key: "P2", title: "P2 - 90 днів (процеси)", color: "var(--info)" }
+        ];
+        let any = false;
+        groups.forEach((grp) => {
+          if (rm[grp.key].length === 0) return;
+          any = true;
+          const wrap = document.createElement("div");
+          wrap.className = "rm-group";
+          const head = document.createElement("div");
+          head.className = "rm-head";
+          head.style.color = grp.color;
+          head.textContent = `${grp.title} (${rm[grp.key].length})`;
+          const list = document.createElement("div");
+          list.className = "rm-list";
+
+          rm[grp.key].slice(0, 4).forEach((c) => {
+            const item = document.createElement("div");
+            item.className = "rm-item";
+            item.textContent = `${c.code}: ${c.action}`;
+            list.appendChild(item);
+          });
+          if (rm[grp.key].length > 4) {
+            const more = document.createElement("div");
+            more.style.fontSize = "0.72rem";
+            more.style.color = "var(--text-muted)";
+            more.textContent = `...та ще ${rm[grp.key].length - 4} у повному .md-звіті.`;
+            list.appendChild(more);
+          }
+
+          wrap.appendChild(head);
+          wrap.appendChild(list);
+          roadmapWrap.appendChild(wrap);
+        });
+
+        if (!any) {
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.78rem";
+          empty.style.color = "var(--text-muted)";
+          empty.style.marginTop = "6px";
+          empty.textContent = m.evaluatedCount === 0
+            ? "Почни оцінку контролів, щоб згенерувати план дій."
+            : "Критичних прогалин не зафіксовано.";
+          roadmapWrap.appendChild(empty);
+        }
+
+        if (!mdPreview.classList.contains("hidden")) {
+          mdPreview.textContent = buildMarkdownReport();
+        }
+      }
+
+      function renderAll() {
+        const m = calcMetrics();
+        renderTabs(m);
+        renderControls();
+        renderSidebar(m);
+      }
+
+      modeDemoBtn.addEventListener("click", () => initState("demo"));
+      modeSelfBtn.addEventListener("click", () => initState("self"));
+      resetModeBtn.addEventListener("click", () => {
+        initState(mode);
+        showToast("Стан аудиту скинуто");
+      });
+      profileSelect.addEventListener("change", renderAll);
+
+      previewMdBtn.addEventListener("click", () => {
+        const isHidden = mdPreview.classList.toggle("hidden");
+        previewMdBtn.textContent = isHidden ? "Показати прев'ю Markdown-звіту" : "Сховати прев'ю Markdown-звіту";
+        if (!isHidden) mdPreview.textContent = buildMarkdownReport();
+      });
+
+      copyMdBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(buildMarkdownReport());
+          showToast("[OK] Markdown-звіт скопійовано в буфер");
+        } catch (err) {
+          showToast("Не вдалося скопіювати автоматично - відкрий прев'ю");
+        }
+      });
+
+      downloadMdBtn.addEventListener("click", () => {
+        const md = buildMarkdownReport();
+        const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `britvasec-audit-${profileSelect.value}-${dateStr}.md`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast("[OK] Файл звіту (.md) завантажено");
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        const m = calcMetrics();
+        if (mode === "demo" && evidenceChecked.size < 5) {
+          showToast(`Перевір хоча б 5 доказів у кейсі (зараз ${evidenceChecked.size}/5)`);
+          return;
+        }
+        if (mode === "self" && m.evaluatedCount < 12) {
+          showToast(`Оціни хоча б 12 контролів (зараз ${m.evaluatedCount}/12)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, {
+            mode,
+            score: m.score,
+            evidenceChecked: evidenceChecked.size
+          });
+        }
+        showToast(`[OK] Вправу #22 (${m.score}%) збережено у BritvaSec Lab`);
+      });
+
+      initState("demo");
+    })();
+  </script>
+</body>
+</html>
