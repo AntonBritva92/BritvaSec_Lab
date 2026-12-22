@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #18: Стратегія «Бюджет кібербезпеки» - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 18px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .hud-card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+
+    .hud-lbl { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; }
+    .hud-val { font-size: 1.25rem; font-weight: 700; color: var(--text); }
+    .c-ok { color: var(--accent) !important; }
+    .c-warn { color: var(--warn) !important; }
+    .c-bad { color: var(--danger) !important; }
+    .c-info { color: var(--info) !important; }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .month-stage {
+      background: #080c13;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .stage-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+    .stage-desc { font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; margin-bottom: 14px; }
+
+    .event-result {
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+      margin-bottom: 14px;
+    }
+    .event-result.ev-ok { border-left-color: var(--accent); background: rgba(0, 229, 160, 0.06); }
+    .event-result.ev-warn { border-left-color: var(--warn); background: rgba(251, 191, 36, 0.06); }
+    .event-result.ev-bad { border-left-color: var(--danger); background: rgba(251, 113, 133, 0.07); }
+
+    .ev-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+    .ev-title { font-weight: 700; font-size: 0.94rem; }
+    .ev-delta { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); }
+    .ev-body { font-size: 0.83rem; color: var(--text-muted); line-height: 1.5; }
+
+    .choice-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .choice-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-hover); }
+    .choice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .ch-title { font-size: 0.88rem; font-weight: 600; margin-bottom: 2px; }
+    .ch-sub { font-size: 0.76rem; color: var(--text-muted); }
+
+    .controls-grid { display: flex; flex-direction: column; gap: 11px; margin-top: 10px; }
+
+    .track-card {
+      padding: 12px 13px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .track-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .track-name { font-size: 0.92rem; font-weight: 700; }
+    .track-lvl { font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); }
+    .track-curr { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 8px; }
+
+    .lvl-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 9px;
+    }
+
+    .lvl-seg {
+      height: 6px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .lvl-seg.filled {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .track-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .track-next { font-size: 0.75rem; color: var(--text-muted); flex: 1; }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+
+    .log-row {
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+    .log-ok { border-left-color: var(--accent); }
+    .log-warn { border-left-color: var(--warn); }
+    .log-bad { border-left-color: var(--danger); }
+
+    .log-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-bottom: 2px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .sum-cell {
+      padding: 10px 11px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+    .sum-cell span { display: block; font-size: 0.7rem; color: var(--text-muted); }
+    .sum-cell strong { font-size: 1.05rem; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 920px) {
+      .hud-grid { grid-template-columns: repeat(2, 1fr); }
+      .game-layout, .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Локальна симуляція у браузері - дані нікуди не передаються
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l4">ВПРАВА #18 - Рівень 4: Хардкор</span>
+      </div>
+      <h1>Стратегія «Бюджет кібербезпеки»</h1>
+      <p>
+        Компанія на ~250 співробітників, річний бюджет ІБ <code>$100k</code> і 12 місяців роботи. Повного максимуму по всіх напрямках (<code>$136k</code>) відразу не вистачить - розставляй пріоритети між MFA, навчанням, EDR і бекапами, проходь аудити та тримай баланс між ризиками і довірою бізнесу.
+      </p>
+    </header>
+
+    <section class="hud-grid">
+      <div class="hud-card">
+        <div class="hud-lbl">Місяць</div>
+        <div class="hud-val c-info" id="hudMonth">0 / 12</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Бюджет ІБ</div>
+        <div class="hud-val c-ok" id="hudBudget">$100k</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Довіра бізнесу</div>
+        <div class="hud-val" id="hudTrust">70%</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Збитки бізнесу (інциденти)</div>
+        <div class="hud-val c-ok" id="hudLosses">$0k</div>
+      </div>
+    </section>
+
+    <div class="game-layout">
+      <main>
+        <section class="month-stage">
+          <div class="stage-top">
+            <span id="stagePhase" style="color: var(--info);">ФАЗА ПЛАНУВАННЯ</span>
+            <button type="button" class="btn" id="resetBtn" style="padding: 4px 10px; font-size: 0.72rem;">
+              Почати рік заново
+            </button>
+          </div>
+
+          <h2 class="stage-title" id="stageTitle">Підготовка до старту року</h2>
+          <p class="stage-desc" id="stageDesc">
+            Перед запуском 1-го місяця розподіли частину бюджету праворуч між MFA, навчанням, EDR і бекапами. Пам'ятай: частину коштів розумно залишити на управлінські рішення та доопрацювання в середині року.
+          </p>
+
+          <div id="eventResult" class="event-result hidden">
+            <div class="ev-head">
+              <span class="ev-title" id="evTitle">-</span>
+              <span class="ev-delta" id="evDelta">-</span>
+            </div>
+            <div class="ev-body" id="evBody"></div>
+          </div>
+
+          <div id="choiceList" class="choice-list hidden"></div>
+
+          <div id="summaryPanel" class="hidden">
+            <div class="summary-grid">
+              <div class="sum-cell"><span>Підсумкова оцінка</span><strong id="sumScore" class="c-ok">-</strong></div>
+              <div class="sum-cell"><span>Рівень зрілості (із 12)</span><strong id="sumLevels">-</strong></div>
+              <div class="sum-cell"><span>Витрачено бюджету ІБ</span><strong id="sumSpent">-</strong></div>
+              <div class="sum-cell"><span>Залишок + Збитки</span><strong id="sumEcon">-</strong></div>
+            </div>
+            <p id="sumComment" style="font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px;"></p>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" id="nextMonthBtn" style="flex: 1;">
+              Запустити Місяць 1 ->
+            </button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.96rem;">Журнал року (хронологія)</h2>
+            <span id="logCounter" style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted);">0 подій</span>
+          </div>
+          <div class="log-list" id="logList"></div>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <h2 style="font-size: 0.98rem;">Інвестиції в захист</h2>
+            <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">одноразове оновлення</span>
+          </div>
+          <div class="controls-grid" id="controlsGrid"></div>
+        </section>
+
+        <section class="panel">
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px; line-height: 1.45;">
+            Порада: бюджет ІБ і збитки бізнесу розділені, як у реальних компаніях. Витрати на захист списуються з твого ліміту, а втрати від простою й інцидентів б'ють по P&L компанії та довірі керівництва.
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "18-budget-strategy";
+
+      const TRACKS = [
+        {
+          id: "mfa",
+          name: "MFA та доступ",
+          levels: [
+            "Лише паролі (високий ризик перебору)",
+            "Базове MFA на пошту та VPN",
+            "TOTP для всіх + відмова від SMS",
+            "Passkey / FIDO2 для адмінів і фінансів"
+          ],
+          costs: [8, 12, 16]
+        },
+        {
+          id: "training",
+          name: "Навчання персоналу",
+          levels: [
+            "Немає регулярних тренінгів",
+            "Базовий інструктаж при наймі",
+            "Квартальні симуляції фішингу",
+            "Мікротренінги для фін/HR + культура звітів"
+          ],
+          costs: [6, 10, 14]
+        },
+        {
+          id: "edr",
+          name: "EDR і моніторинг",
+          levels: [
+            "Лише базовий захист ОС без алертів",
+            "Централізований антивірус і журнали",
+            "EDR на всіх хостах + сповіщення",
+            "24/7 реагування, ізоляція та SIEM"
+          ],
+          costs: [10, 14, 18]
+        },
+        {
+          id: "backups",
+          name: "Бекапи та DRP",
+          levels: [
+            "Без системного резервування",
+            "Локальні копії + хмарна синхронізація",
+            "Схема 3-2-1 із версіонуванням",
+            "Офлайн/імутабельні копії + тести відновлення"
+          ],
+          costs: [6, 10, 12]
+        }
+      ];
+
+      const EVENTS = [
+        {
+          month: 1,
+          type: "incident",
+          title: "Масова фішингова розсилка «Премії за Q4»",
+          desc: "Співробітникам прийшов фейковий лист із проханням підтвердити вхід у корпоративну пошту.",
+          resolve(lv) {
+            if (lv.training >= 2 && lv.mfa >= 1) {
+              return { kind: "ok", loss: 0, trust: 4, budget: 0, summary: "Кілька людей одразу передали лист в ІБ, а MFA підстрахувало поодинокий клік." };
+            }
+            if (lv.mfa >= 1 || lv.training >= 1) {
+              return { kind: "warn", loss: 6, trust: -4, budget: 0, summary: "Один акаунт тимчасово скомпрометовано, довелося витратити час на розбір і скидання сесій." };
+            }
+            return { kind: "bad", loss: 18, trust: -10, budget: 0, summary: "Кілька паролів опинилися у нападників. Поштові скриньки використали для подальшого спаму." };
+          }
+        },
+        {
+          month: 2,
+          type: "incident",
+          title: "Запуск підозрілого вкладення на робочому ПК",
+          desc: "Працівник відкрив архів під виглядом акта звірки від нового підрядника.",
+          resolve(lv) {
+            if (lv.edr >= 2) {
+              return { kind: "ok", loss: 0, trust: 4, budget: 0, summary: "EDR зафіксував аномальну активність і зупинив виконання до поширення." };
+            }
+            if (lv.edr === 1) {
+              return { kind: "warn", loss: 9, trust: -5, budget: 0, summary: "Локальний антивірус зреагував із затримкою; ПК перевстановили, втрачено день роботи відділу." };
+            }
+            return { kind: "bad", loss: 22, trust: -12, budget: 0, summary: "Без моніторингу шкідливий код закріпився на ПК. Потребувалося екстрене залучення підрядника." };
+          }
+        },
+        {
+          month: 3,
+          type: "choice",
+          title: "Квартальне рев'ю: CFO хоче урізати бюджет ІБ",
+          desc: "Фіндиректор каже: «Інциденти не критичні, віддайте назад $15k». Як відповісти?",
+          choices(lv) {
+            const hasMaturity = (lv.mfa + lv.training + lv.edr + lv.backups) >= 4;
+            return [
+              {
+                label: "Захистити бюджет через карту ризиків і вартість простою",
+                sub: hasMaturity ? "У вас уже є прогрес - аргументація буде переконливою." : "Аргумент спрацює слабше, бо впроваджень ще мало.",
+                apply() {
+                  if (hasMaturity) {
+                    return { kind: "ok", loss: 0, trust: 6, budget: 6, summary: "CFO не лише залишив бюджет, а й погодив +$6k на закриття критичних прогалин." };
+                  }
+                  return { kind: "warn", loss: 0, trust: -5, budget: 0, summary: "Бюджет збережено, але керівництво чекає помітнішого прогресу в наступному кварталі." };
+                }
+              },
+              {
+                label: "Погодитися і повернути $15k у загальний бюджет",
+                sub: "Лояльність CFO зараз, але менше ресурсів на захист далі.",
+                apply() {
+                  return { kind: "warn", loss: 0, trust: 8, budget: -15, summary: "Короткостроково CFO задоволений (+8% довіри), але ваш резерв ІБ зменшився на $15k." };
+                }
+              }
+            ];
+          }
+        },
+        {
+          month: 4,
+          type: "incident",
+          title: "Автоматичний перебір паролів проти VPN",
+          desc: "На корпоративний портал летить хвиля спроб входу з парами логін/пароль зі старих зовнішніх витоків.",
+          resolve(lv) {
+            if (lv.mfa >= 2) {
+              return { kind: "ok", loss: 0, trust: 3, budget: 0, summary: "Другий фактор (TOTP/Passkey) відсік спроби входу навіть із правильними паролями зі зливів." };
+            }
+            if (lv.mfa === 1) {
+              return { kind: "warn", loss: 5, trust: -2, budget: 0, summary: "Базове MFA допомогло стримати атаку, але частина співробітників поскаржилася на шквал SMS-запитів." };
+            }
+            return { kind: "bad", loss: 24, trust: -13, budget: 0, summary: "Без MFA зловмисник увійшов у VPN під обліковкою працівника зі старим повторним паролем." };
+          }
+        },
+        {
+          month: 5,
+          type: "incident",
+          title: "Збій мережевого сховища і втрата таблиць",
+          desc: "Через відмову диска та невдале очищення папки зникли робочі файли операційного відділу за тиждень.",
+          resolve(lv) {
+            if (lv.backups >= 2) {
+              return { kind: "ok", loss: 1, trust: 5, budget: 0, summary: "Зрілі бекапи з версіонуванням дозволили відновити дані за кілька годин із мінімальною втратою." };
+            }
+            if (lv.backups === 1) {
+              return { kind: "warn", loss: 10, trust: -5, budget: 0, summary: "Частина останніх змін стерлася через синхронізацію - довелося вручну відтворювати таблиці." };
+            }
+            return { kind: "bad", loss: 26, trust: -14, budget: 0, summary: "Без окремих копій відділ витратив майже два тижні на відновлення документів із пошти." };
+          }
+        },
+        {
+          month: 6,
+          type: "incident",
+          title: "Піврічний аудит від великого корпоративного клієнта",
+          desc: "Ключовий замовник перевіряє наявність базових контролів перед продовженням контракту.",
+          resolve(lv) {
+            const allBase = lv.mfa >= 1 && lv.training >= 1 && lv.edr >= 1 && lv.backups >= 1;
+            const total = lv.mfa + lv.training + lv.edr + lv.backups;
+            if (allBase && total >= 6) {
+              return { kind: "ok", loss: 0, trust: 10, budget: 12, summary: "Аудит пройдено впевнено. Керівництво виділило +$12k бонусного бюджету під вимоги замовника." };
+            }
+            if (allBase) {
+              return { kind: "warn", loss: 0, trust: 2, budget: 4, summary: "Умовно пройдено зі списком зауважень. Отримано +$4k на підсилення слабких ланок." };
+            }
+            return { kind: "bad", loss: 14, trust: -10, budget: 0, summary: "Один із базових напрямків узагалі не закритий - клієнт відклав продовження угоди та вимагає план виправлень." };
+          }
+        },
+        {
+          month: 7,
+          type: "incident",
+          title: "Піратський плагін із інфостілером на ПК маркетингу",
+          desc: "Співробітник скачав «безкоштовний» інструмент монтажу, що намагається зібрати дані браузера.",
+          resolve(lv) {
+            if (lv.edr >= 2 && lv.training >= 2) {
+              return { kind: "ok", loss: 0, trust: 3, budget: 0, summary: "Працівник швидко повідомив про дивне вікно, а EDR ізолював машину до витоку сесій." };
+            }
+            if (lv.edr >= 2 || lv.training >= 2) {
+              return { kind: "warn", loss: 8, trust: -4, budget: 0, summary: "Частина сесій браузера встигла скомпрометуватися; врятував оперативний скид токенів." };
+            }
+            return { kind: "bad", loss: 20, trust: -10, budget: 0, summary: "Атака забрала збережені сесії рекламних кабінетів і робочої пошти." };
+          }
+        },
+        {
+          month: 8,
+          type: "incident",
+          title: "Цільовий проксі-фішинг (AiTM) проти топ-менеджера",
+          desc: "Фінансовий директор отримав переконливий запит на вхід у хмарний кабінет через фейковий домен-двійник.",
+          resolve(lv) {
+            if (lv.mfa >= 3) {
+              return { kind: "ok", loss: 0, trust: 6, budget: 0, summary: "Passkey / FIDO2 відмовилися підписувати вхід на сторонньому домені - атаку зупинено на рівні протоколу." };
+            }
+            if (lv.training >= 3 && lv.mfa >= 2) {
+              return { kind: "ok", loss: 2, trust: 2, budget: 0, summary: "Завдяки цільовим тренінгам фіндиректор помітив підміну домену ще до вводу коду." };
+            }
+            if (lv.mfa >= 2) {
+              return { kind: "warn", loss: 12, trust: -6, budget: 0, summary: "TOTP-код перехопили через проксі-сторінку; алерт помітили не миттєво, збиток стримано частково." };
+            }
+            return { kind: "bad", loss: 28, trust: -14, budget: 0, summary: "Без сучасного MFA і тренувань акаунт було перехоплено разом із доступом до фінансових документів." };
+          }
+        },
+        {
+          month: 9,
+          type: "choice",
+          title: "Shadow AI: команди масово вставляють дані в сторонні чат-боти",
+          desc: "Виявилося, що продажі й юристи заливають чернетки контрактів у безкоштовні AI-сервіси без політики безпеки.",
+          choices() {
+            return [
+              {
+                label: "Оплатити корпоративний AI-пакет і прописати політику (-$8k)",
+                sub: "Дає безпечну альтернативу і підтримує продуктивність команд.",
+                apply() {
+                  return { kind: "ok", loss: 0, trust: 8, budget: -8, summary: "Співробітники отримали зручний корпоративний інструмент, а ризик витоку контрактів помітно знизився." };
+                }
+              },
+              {
+                label: "Жорстко заблокувати всі AI-сайти без альтернативи ($0)",
+                sub: "Дешево для бюджету, але боляче по довірі бізнесу.",
+                apply() {
+                  return { kind: "warn", loss: 3, trust: -12, budget: 0, summary: "Частина людей пішла обходити блокування через особисті телефони, а керівництво незадоволене падінням темпу." };
+                }
+              },
+              {
+                label: "Залишити все як є до наступного року ($0)",
+                sub: "Швидкий шлях до інциденту з конфіденційними даними.",
+                apply() {
+                  return { kind: "bad", loss: 16, trust: -8, budget: 0, summary: "Через місяць клієнтські фрагменти спливли в зовнішній перевірці - довелося давати пояснення і залучати юристів." };
+                }
+              }
+            ];
+          }
+        },
+        {
+          month: 10,
+          type: "incident",
+          title: "Атака шифрувальника (Ransomware) у суботу вночі",
+          desc: "Нападники спробували зашифрувати робочі файли та мережевий сервер у неробочий час.",
+          resolve(lv) {
+            if (lv.edr >= 3 && lv.backups >= 3) {
+              return { kind: "ok", loss: 2, trust: 10, budget: 0, summary: "24/7 реагування швидко ізолювало вузли, а тестовані імутабельні копії дозволили чисто відновити сервіси." };
+            }
+            if (lv.backups >= 3) {
+              return { kind: "warn", loss: 10, trust: 2, budget: 0, summary: "Інцидент вдарив по доступності на вихідних, але викуп не знадобився - піднялися з імутабельних бекапів." };
+            }
+            if (lv.edr >= 2 && lv.backups >= 2) {
+              return { kind: "warn", loss: 16, trust: -6, budget: 0, summary: "Частину інфраструктури зачепило, відновлення зайняло кілька днів простою." };
+            }
+            return { kind: "bad", loss: 42, trust: -20, budget: 0, summary: "Критичний удар: простій компанії на понад тиждень і значні витрати на аварійне відновлення." };
+          }
+        },
+        {
+          month: 11,
+          type: "incident",
+          title: "Дзвінок із вішингом у бухгалтерію",
+          desc: "Шахрай із підміненим голосом «керівника» вимагав терміново змінити реквізити оплати великому постачальнику.",
+          resolve(lv) {
+            if (lv.training >= 3) {
+              return { kind: "ok", loss: 0, trust: 6, budget: 0, summary: "Фінансова команда дотрималася правила перевірки іншим каналом і вчасно відхилила шахрайський платіж." };
+            }
+            if (lv.training >= 2) {
+              return { kind: "warn", loss: 7, trust: -3, budget: 0, summary: "Платіж призупинили в останній момент після сумніву колеги, але процес погодження довелося терміново допрацювати." };
+            }
+            return { kind: "bad", loss: 25, trust: -11, budget: 0, summary: "Через брак регулярних навчань переказ пішов на сторонній рахунок, повернути кошти не вдалося." };
+          }
+        },
+        {
+          month: 12,
+          type: "incident",
+          title: "Річний звіт перед бордом",
+          desc: "Підсумок року: керівництво оцінює, чи виправдалися інвестиції в безпеку, та фіксує план на наступний період.",
+          resolve(lv) {
+            const total = lv.mfa + lv.training + lv.edr + lv.backups;
+            if (total >= 9) {
+              return { kind: "ok", loss: 0, trust: 8, budget: 0, summary: "Висока зрілість захисту за більшістю напрямків. Програму ІБ визнано ефективною для масштабування." };
+            }
+            if (total >= 6) {
+              return { kind: "warn", loss: 0, trust: 2, budget: 0, summary: "Базовий фундамент побудовано, але частина критичних ризиків лишається у дорожній карті наступного року." };
+            }
+            return { kind: "bad", loss: 0, trust: -6, budget: 0, summary: "Інвестиції виявилися фрагментарними - борд просить переглянути підхід до пріоритизації ризиків." };
+          }
+        }
+      ];
+
+      // DOM
+      const hudMonth = document.getElementById("hudMonth");
+      const hudBudget = document.getElementById("hudBudget");
+      const hudTrust = document.getElementById("hudTrust");
+      const hudLosses = document.getElementById("hudLosses");
+      const stagePhase = document.getElementById("stagePhase");
+      const stageTitle = document.getElementById("stageTitle");
+      const stageDesc = document.getElementById("stageDesc");
+      const eventResult = document.getElementById("eventResult");
+      const evTitle = document.getElementById("evTitle");
+      const evDelta = document.getElementById("evDelta");
+      const evBody = document.getElementById("evBody");
+      const choiceList = document.getElementById("choiceList");
+      const summaryPanel = document.getElementById("summaryPanel");
+      const sumScore = document.getElementById("sumScore");
+      const sumLevels = document.getElementById("sumLevels");
+      const sumSpent = document.getElementById("sumSpent");
+      const sumEcon = document.getElementById("sumEcon");
+      const sumComment = document.getElementById("sumComment");
+      const nextMonthBtn = document.getElementById("nextMonthBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const controlsGrid = document.getElementById("controlsGrid");
+      const logList = document.getElementById("logList");
+      const logCounter = document.getElementById("logCounter");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let month = 0; // completed months (0..12)
+      let budget = 100;
+      let spent = 0;
+      let trust = 70;
+      let losses = 0;
+      let levels = { mfa: 0, training: 0, edr: 0, backups: 0 };
+      let logs = [];
+      let awaitingChoice = false;
+      let toastTimer = null;
+
+      function clamp(min, max, val) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3000);
+      }
+
+      function totalLevels() {
+        return levels.mfa + levels.training + levels.edr + levels.backups;
+      }
+
+      function calcScore() {
+        const lScore = (totalLevels() / 12) * 35;
+        const tScore = trust * 0.45;
+        const lossPenalty = Math.max(0, 20 - losses / 6);
+        return clamp(0, 100, Math.round(tScore + lScore + lossPenalty));
+      }
+
+      function renderHud() {
+        hudMonth.textContent = `${month} / 12`;
+        hudBudget.textContent = `$${budget}k`;
+        hudBudget.className = "hud-val " + (budget >= 20 ? "c-ok" : budget >= 0 ? "c-warn" : "c-bad");
+        hudTrust.textContent = `${trust}%`;
+        hudTrust.className = "hud-val " + (trust >= 70 ? "c-ok" : trust >= 45 ? "c-warn" : "c-bad");
+        hudLosses.textContent = `$${losses}k`;
+        hudLosses.className = "hud-val " + (losses <= 15 ? "c-ok" : losses <= 45 ? "c-warn" : "c-bad");
+      }
+
+      function renderTracks() {
+        controlsGrid.innerHTML = "";
+        const locked = awaitingChoice || month >= 12;
+
+        TRACKS.forEach((tr) => {
+          const lvl = levels[tr.id];
+          const card = document.createElement("div");
+          card.className = "track-card";
+
+          const head = document.createElement("div");
+          head.className = "track-head";
+          const nm = document.createElement("span");
+          nm.className = "track-name";
+          nm.textContent = tr.name;
+          const lvEl = document.createElement("span");
+          lvEl.className = "track-lvl";
+          lvEl.textContent = `Рівень ${lvl} / 3`;
+          head.appendChild(nm);
+          head.appendChild(lvEl);
+
+          const curr = document.createElement("div");
+          curr.className = "track-curr";
+          curr.textContent = tr.levels[lvl];
+
+          const bars = document.createElement("div");
+          bars.className = "lvl-bars";
+          for (let i = 1; i <= 3; i++) {
+            const seg = document.createElement("div");
+            seg.className = "lvl-seg" + (i <= lvl ? " filled" : "");
+            bars.appendChild(seg);
+          }
+
+          const foot = document.createElement("div");
+          foot.className = "track-foot";
+
+          if (lvl < 3) {
+            const cost = tr.costs[lvl];
+            const nxt = document.createElement("span");
+            nxt.className = "track-next";
+            nxt.textContent = `Далі: ${tr.levels[lvl + 1]}`;
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn" + (budget >= cost && !locked ? " btn-primary" : "");
+            btn.style.padding = "6px 10px";
+            btn.style.fontSize = "0.75rem";
+            btn.textContent = `+$${cost}k`;
+            btn.disabled = locked || budget < cost;
+            btn.addEventListener("click", () => {
+              if (locked || budget < cost || levels[tr.id] >= 3) return;
+              budget -= cost;
+              spent += cost;
+              levels[tr.id] += 1;
+              renderHud();
+              renderTracks();
+              showToast(`[OK] ${tr.name}: рівень ${levels[tr.id]}/3 (-$${cost}k)`);
+            });
+
+            foot.appendChild(nxt);
+            foot.appendChild(btn);
+          } else {
+            const done = document.createElement("span");
+            done.className = "track-next";
+            done.style.color = "var(--accent)";
+            done.textContent = "Максимум досягнуто";
+            foot.appendChild(done);
+          }
+
+          card.appendChild(head);
+          card.appendChild(curr);
+          card.appendChild(bars);
+          card.appendChild(foot);
+          controlsGrid.appendChild(card);
+        });
+      }
+
+      function renderLog() {
+        logList.innerHTML = "";
+        logCounter.textContent = `${logs.length} подій`;
+        if (logs.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.8rem";
+          empty.style.color = "var(--text-muted)";
+          empty.textContent = "Рік ще не розпочато. Онови бажані напрямки праворуч і тисни «Запустити Місяць 1».";
+          logList.appendChild(empty);
+          return;
+        }
+        logs.forEach((item) => {
+          const row = document.createElement("div");
+          row.className = `log-row log-${item.kind}`;
+          const top = document.createElement("div");
+          top.className = "log-top";
+          const left = document.createElement("strong");
+          left.textContent = `М${item.month}: ${item.title}`;
+          left.style.color = item.kind === "ok" ? "var(--accent)" : item.kind === "warn" ? "var(--warn)" : "var(--danger)";
+          const right = document.createElement("span");
+          right.style.color = "var(--text-muted)";
+          right.textContent = item.deltaText;
+          top.appendChild(left);
+          top.appendChild(right);
+
+          const body = document.createElement("div");
+          body.style.color = "var(--text-muted)";
+          body.textContent = item.summary;
+
+          row.appendChild(top);
+          row.appendChild(body);
+          logList.appendChild(row);
+        });
+      }
+
+      function formatDelta(res) {
+        const parts = [];
+        if (res.loss > 0) parts.push(`Збитки +$${res.loss}k`);
+        if (res.budget > 0) parts.push(`Бюджет +$${res.budget}k`);
+        if (res.budget < 0) parts.push(`Бюджет -$${Math.abs(res.budget)}k`);
+        if (res.trust !== 0) parts.push(`Довіра ${res.trust > 0 ? "+" : ""}${res.trust}%`);
+        return parts.length ? parts.join(" | ") : "Без втрат";
+      }
+
+      function applyOutcome(ev, res) {
+        month = ev.month;
+        losses += res.loss || 0;
+        trust = clamp(0, 100, trust + (res.trust || 0));
+        budget += res.budget || 0;
+
+        const deltaText = formatDelta(res);
+        eventResult.className = `event-result ev-${res.kind}`;
+        evTitle.textContent = res.kind === "ok" ? "Успішно відбито" : res.kind === "warn" ? "Часткові наслідки" : "Суттєвий удар";
+        evTitle.style.color = res.kind === "ok" ? "var(--accent)" : res.kind === "warn" ? "var(--warn)" : "var(--danger)";
+        evDelta.textContent = deltaText;
+        evBody.textContent = res.summary;
+
+        logs.unshift({
+          month: ev.month,
+          title: ev.title,
+          kind: res.kind,
+          deltaText,
+          summary: res.summary
+        });
+
+        awaitingChoice = false;
+        choiceList.classList.add("hidden");
+        choiceList.innerHTML = "";
+        renderHud();
+        renderLog();
+        renderTracks();
+
+        if (month >= 12) {
+          showFinalSummary();
+        } else {
+          stagePhase.textContent = `МІСЯЦЬ ${month} ЗАВЕРШЕНО - МОЖНА ОНОВИТИ ЗАХИСТ`;
+          nextMonthBtn.disabled = false;
+          nextMonthBtn.textContent = `Запустити Місяць ${month + 1} ->`;
+        }
+      }
+
+      function showFinalSummary() {
+        const finalScore = calcScore();
+        const sumLvl = totalLevels();
+        summaryPanel.classList.remove("hidden");
+        stagePhase.textContent = "ПІДСУМОК РОКУ (12 / 12)";
+        stageTitle.textContent = "Річний звіт для керівництва";
+        stageDesc.textContent = "Ти пройшов повний цикл планування й реагування на інциденти. Оціни баланс між витраченим бюджетом, збитками та довірою.";
+        nextMonthBtn.classList.add("hidden");
+
+        sumScore.textContent = `${finalScore} / 100`;
+        sumScore.className = finalScore >= 75 ? "c-ok" : finalScore >= 50 ? "c-warn" : "c-bad";
+        sumLevels.textContent = `${sumLvl} / 12`;
+        sumSpent.textContent = `$${spent}k`;
+        sumEcon.textContent = `$${budget}k / -$${losses}k`;
+
+        if (finalScore >= 80) {
+          sumComment.textContent = "Сильний управлінський результат: інвестиції збалансовані, бізнес зберіг довіру, а великі інциденти вдалося стримати до серйозних збитків.";
+        } else if (finalScore >= 55) {
+          sumComment.textContent = "Прийнятний базовий рівень: частина атак завдала шкоди, але фундамент побудовано. Спробуй переграти рік і змінити черговість вкладень на старті.";
+        } else {
+          sumComment.textContent = "Стратегія виявилася занадто реактивною або незбалансованою. На старті року частіше допомагають базові рівні в усіх 4 напрямках замість ставки лише на один інструмент.";
+        }
+      }
+
+      function runNextMonth() {
+        if (awaitingChoice || month >= 12) return;
+        const ev = EVENTS[month];
+        stageTitle.textContent = ev.title;
+        stageDesc.textContent = ev.desc;
+        summaryPanel.classList.add("hidden");
+
+        if (ev.type === "choice") {
+          awaitingChoice = true;
+          eventResult.classList.add("hidden");
+          stagePhase.textContent = `МІСЯЦЬ ${ev.month} / 12 - ПОТРІБНЕ РІШЕННЯ`;
+          nextMonthBtn.disabled = true;
+          nextMonthBtn.textContent = "Обери рішення вище";
+
+          choiceList.innerHTML = "";
+          choiceList.classList.remove("hidden");
+          ev.choices(levels).forEach((ch) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "choice-btn";
+            const t = document.createElement("div");
+            t.className = "ch-title";
+            t.textContent = ch.label;
+            const s = document.createElement("div");
+            s.className = "ch-sub";
+            s.textContent = ch.sub;
+            btn.appendChild(t);
+            btn.appendChild(s);
+            btn.addEventListener("click", () => applyOutcome(ev, ch.apply()));
+            choiceList.appendChild(btn);
+          });
+          renderTracks();
+        } else {
+          stagePhase.textContent = `МІСЯЦЬ ${ev.month} / 12 - ПОДІЯ`;
+          const res = ev.resolve(levels);
+          applyOutcome(ev, res);
+        }
+      }
+
+      function resetGame() {
+        month = 0;
+        budget = 100;
+        spent = 0;
+        trust = 70;
+        losses = 0;
+        levels = { mfa: 0, training: 0, edr: 0, backups: 0 };
+        logs = [];
+        awaitingChoice = false;
+
+        stagePhase.textContent = "ФАЗА ПЛАНУВАННЯ";
+        stageTitle.textContent = "Підготовка до старту року";
+        stageDesc.textContent = "Перед запуском 1-го місяця розподіли частину бюджету праворуч між MFA, навчанням, EDR і бекапами. Частину коштів варто залишити під рішення в середині року.";
+        eventResult.classList.add("hidden");
+        choiceList.classList.add("hidden");
+        choiceList.innerHTML = "";
+        summaryPanel.classList.add("hidden");
+        nextMonthBtn.classList.remove("hidden");
+        nextMonthBtn.disabled = false;
+        nextMonthBtn.textContent = "Запустити Місяць 1 ->";
+
+        renderHud();
+        renderTracks();
+        renderLog();
+      }
+
+      nextMonthBtn.addEventListener("click", runNextMonth);
+      resetBtn.addEventListener("click", resetGame);
+
+      markDoneBtn.addEventListener("click", () => {
+        if (month < 6) {
+          showToast(`Пройди хоча б половину року (зараз ${month}/6 міс.)`);
+          return;
+        }
+        const finalScore = calcScore();
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, {
+            months: month,
+            score: finalScore,
+            losses
+          });
+        }
+        showToast(`[OK] Вправу #18 (оцінка ${finalScore}/100) збережено у BritvaSec Lab`);
+      });
+
+      resetGame();
+    })();
+  </script>
+</body>
+</html>
