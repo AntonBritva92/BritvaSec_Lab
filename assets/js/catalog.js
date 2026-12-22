@@ -225,5 +225,26 @@ window.CYBER_CATALOG = [
     tags: ["DDoS", "WAF", "Canvas"],
     file: "tools/20-ddos-waf.html",
     status: "ready"
-  }
+  },
+  // Звір назви полів (num/level/url/desc тощо) із наявними записами в твоєму catalog.js
+{
+  id: "21-wifi-router",
+  num: "21",
+  level: 1,
+  title: "Налаштування домашнього Wi-Fi роутера",
+  desc: "Імітація веб-панелі роутера: прибери заводські паролі, WPS, віддалений доступ і налаштуй безпечну гостьову мережу.",
+  tags: ["#Wi-Fi", "#роутер", "#база"],
+  url: "tools/21-wifi-router.html",
+  status: "ready"
+},
+{
+  id: "22-ib-audit",
+  num: "22",
+  level: 3,
+  title: "Базовий аудит ІБ (Gap Analysis)",
+  desc: "Проведи міні-аудит малого бізнесу по 6 доменах, перевір докази та збери план виправлень у Markdown-звіт.",
+  tags: ["#аудит", "#ризики", "#ISO27001"],
+  url: "tools/22-ib-audit.html",
+  status: "ready"
+}
 ];
