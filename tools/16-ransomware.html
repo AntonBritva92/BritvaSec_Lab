@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #16: Симулятор шифрувальника (Sandbox) - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 18px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .hud-card {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+    .hud-lbl { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 3px; }
+    .hud-val { font-size: 1.02rem; font-weight: 700; color: var(--text); }
+    .c-ok { color: var(--accent) !important; }
+    .c-warn { color: var(--warn) !important; }
+    .c-bad { color: var(--danger) !important; }
+
+    .ir-layout {
+      display: grid;
+      grid-template-columns: 1.32fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Fake Workstation */
+    .desktop-win {
+      background: #080c13;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .desktop-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .alert-strip {
+      padding: 10px 14px;
+      background: rgba(251, 113, 133, 0.14);
+      border-bottom: 1px solid rgba(251, 113, 133, 0.4);
+      color: var(--danger);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .alert-strip.contained {
+      background: rgba(0, 229, 160, 0.1);
+      border-bottom-color: rgba(0, 229, 160, 0.35);
+      color: var(--accent);
+    }
+
+    .desktop-body { padding: 14px; }
+    .fs-title {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin: 4px 0 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .files-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .file-card {
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .file-name { word-break: break-all; color: var(--text); }
+    .file-card.f-locked {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(251, 113, 133, 0.08);
+    }
+    .file-card.f-locked .file-name { color: var(--danger); }
+    .file-card.f-safe {
+      border-color: rgba(0, 229, 160, 0.4);
+      background: rgba(0, 229, 160, 0.05);
+    }
+
+    .f-tag {
+      font-size: 0.66rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg);
+    }
+    .f-locked .f-tag { color: var(--danger); border-color: rgba(251, 113, 133, 0.4); }
+    .f-safe .f-tag { color: var(--accent); border-color: rgba(0, 229, 160, 0.35); }
+
+    .note-box {
+      margin-top: 10px;
+      padding: 12px 13px;
+      border-radius: 8px;
+      background: #14090d;
+      border: 1px dashed rgba(251, 113, 133, 0.55);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: #fca5a5;
+      white-space: pre-wrap;
+    }
+
+    /* Actions */
+    .actions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .act-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+    }
+    .act-btn:hover:not(:disabled) { border-color: var(--info); background: var(--bg-hover); }
+    .act-btn:disabled { cursor: default; opacity: 0.85; }
+    .act-btn.res-good { border-color: rgba(0, 229, 160, 0.55); background: rgba(0, 229, 160, 0.08); }
+    .act-btn.res-warn { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.07); }
+    .act-btn.res-bad { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.09); }
+
+    .act-title { font-size: 0.85rem; font-weight: 600; line-height: 1.3; }
+    .act-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+    .act-badge {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    /* Log & Playbook */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      margin-top: 10px;
+    }
+
+    .log-item {
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+    .log-good { border-left-color: var(--accent); }
+    .log-warn { border-left-color: var(--warn); }
+    .log-bad { border-left-color: var(--danger); }
+    .log-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-bottom: 3px;
+    }
+    .log-text { color: var(--text-muted); }
+
+    .verdict-box {
+      padding: 13px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-top: 12px;
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+    .verdict-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+
+    .playbook-list {
+      margin-top: 10px;
+      padding-left: 18px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 920px) {
+      .hud-grid { grid-template-columns: repeat(2, 1fr); }
+      .ir-layout, .files-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Безпечна імітація - жодні реальні файли ПК не зачіпаються
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l4">ВПРАВА #16 - Рівень 4: Хардкор</span>
+      </div>
+      <h1>Симулятор шифрувальника (Sandbox)</h1>
+      <p>
+        Сценарій: на робочому ПК <code>WIN11-FIN-04</code> щойно відкрили вкладення <code>invoice_2026_12.pdf.exe</code> з пошти.
+        Процес почав шифрувати локальні документи та мережеву папку <code>\\NAS-FIN</code>. Обери правильний порядок дій реагування на інцидент (IR), поки не втрачено все.
+      </p>
+    </header>
+
+    <section class="hud-grid">
+      <div class="hud-card">
+        <div class="hud-lbl">Оцінка IR</div>
+        <div class="hud-val" id="scoreVal">0 / 100</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Вціліло файлів</div>
+        <div class="hud-val c-ok" id="savedVal">9 / 10</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Мережа / Докази RAM</div>
+        <div class="hud-val" id="stateVal">ONLINE | RAM OK</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Процес шифрувальника</div>
+        <div class="hud-val c-bad" id="procVal">АКТИВНИЙ (PID 4820)</div>
+      </div>
+    </section>
+
+    <div class="ir-layout">
+      <main>
+        <section class="desktop-win">
+          <div class="desktop-bar">
+            <span>WIN11-FIN-04 (olena.buh)</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn" id="noteToggleBtn" style="padding: 4px 10px; font-size: 0.72rem;">
+                READ_ME_RESTORE.txt
+              </button>
+              <button type="button" class="btn" id="pauseBtn" style="padding: 4px 10px; font-size: 0.72rem;">
+                Пауза
+              </button>
+              <button type="button" class="btn" id="resetBtn" style="padding: 4px 10px; font-size: 0.72rem;">
+                Спочатку
+              </button>
+            </div>
+          </div>
+
+          <div class="alert-strip" id="alertStrip">
+            <span id="alertText">[!] УВАГА: виявлено масову зміну розширень на .locked (кожні ~6 сек).</span>
+            <span id="netBadge">LAN: CONNECTED</span>
+          </div>
+
+          <div class="desktop-body">
+            <div class="fs-title">
+              <span>Локальний диск C:\Users\olena\Documents</span>
+              <span id="localCount">-</span>
+            </div>
+            <div class="files-grid" id="localFiles"></div>
+
+            <div class="fs-title">
+              <span>Мережева папка \\NAS-FIN\Shared (загроза поширення!)</span>
+              <span id="nasCount">-</span>
+            </div>
+            <div class="files-grid" id="nasFiles"></div>
+
+            <div class="note-box hidden" id="ransomNoteBox">[БЕЗПЕЧНА НАВЧАЛЬНА ІМІТАЦІЯ - НЕ РЕАЛЬНИЙ ВІРУС]
+
+=== READ_ME_RESTORE.txt ===
+Ваші документи та бази зашифровано.
+Спроба перезавантажити ПК або видалити файли зробить відновлення неможливим.
+Щоб отримати дешифратор і уникнути публікації архіву,
+перекажіть $4 500 у BTC протягом 24 годин на гаманець: bc1q-demo-sandbox-only
+ID інциденту: FIN-2026-9941</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.98rem;">Журнал реагування (IR Timeline)</h2>
+            <button type="button" class="btn" id="playbookBtn" style="padding: 5px 10px; font-size: 0.75rem;">
+              Показати еталонний план IR
+            </button>
+          </div>
+          <div class="log-list" id="irLog"></div>
+
+          <div id="playbookBox" class="verdict-box hidden">
+            <div class="verdict-title" style="color: var(--info);">Еталонний порядок дій при підозрі на ransomware</div>
+            <ol class="playbook-list">
+              <li><strong>Ізолювати мережу</strong> (витягнути Ethernet / вимкнути Wi-Fi, але не вимикати живлення одразу — це допомагає зберегти артефакти у RAM і спиняє поширення на NAS).</li>
+              <li><strong>Зафіксувати докази</strong> (фото/скріншот записки <code>READ_ME_RESTORE.txt</code>, ім'я процесу, час старту — не видаляти файли).</li>
+              <li><strong>Зупинити процес шифрування</strong> після локалізації та збереження контексту, щоб урятувати залишок локальних файлів.</li>
+              <li><strong>Повідомити IT / SecOps іншим каналом</strong> (телефоном або з іншого чистого пристрою, не з зараженої пошти).</li>
+              <li><strong>Перевірити ізольовані бекапи</strong> (схема 3-2-1-1-0 з Вправи #15) та сервіси пошуку дешифраторів (на кшталт <em>nomoreransom.org</em>).</li>
+              <li><strong>Змінити паролі й відкликати сесії</strong> з чистого пристрою після повної перевірки та перевстановлення ОС.</li>
+            </ol>
+          </div>
+
+          <div class="verdict-box" id="verdictBox">
+            <div class="verdict-title" id="verdictTitle">Інцидент триває...</div>
+            <div id="verdictBody" style="color: var(--text-muted);">
+              Приймай рішення праворуч. У першу чергу подумай, як миттєво зупинити поширення загрози на мережеву папку <code>\\NAS-FIN</code>.
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <h2 style="font-size: 0.98rem;">Доступні дії (обирай з розумом)</h2>
+          </div>
+          <div class="progress-track" style="margin: 10px 0 6px;">
+            <div class="progress-fill" id="progressBar"></div>
+          </div>
+          <div class="actions-list" id="actionsList"></div>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "16-ransomware";
+
+      const INITIAL_FILES = [
+        { id: "l1", name: "Tax_Scan.pdf", scope: "local", state: "locked" },
+        { id: "l2", name: "Zvit_Q4_2026.xlsx", scope: "local", state: "clean" },
+        { id: "l3", name: "Dogovir_Postach.docx", scope: "local", state: "clean" },
+        { id: "l4", name: "Payroll_Dec.xlsx", scope: "local", state: "clean" },
+        { id: "l5", name: "Client_Base.db", scope: "local", state: "clean" },
+        { id: "l6", name: "Archive_2025.zip", scope: "local", state: "clean" },
+        { id: "n1", name: "1C_Backup_Live.bak", scope: "nas", state: "clean" },
+        { id: "n2", name: "Invoices_2026.xlsx", scope: "nas", state: "clean" },
+        { id: "n3", name: "HR_Contracts.pdf", scope: "nas", state: "clean" },
+        { id: "n4", name: "Audit_Log.csv", scope: "nas", state: "clean" }
+      ];
+
+      const ACTIONS = [
+        {
+          id: "isolate_net",
+          title: "Вимкнути Wi-Fi та витягнути Ethernet-кабель",
+          sub: "Миттєва ізоляція ПК від мережі (живлення лишити увімкненим)."
+        },
+        {
+          id: "save_note",
+          title: "Сфотографувати READ_ME_RESTORE.txt і зафіксувати PID",
+          sub: "Зберегти записку, розширення та час для аналізу."
+        },
+        {
+          id: "kill_proc",
+          title: "Зупинити процес invoice_2026_12.pdf.exe",
+          sub: "Перервати шифрування файлів на цьому ПК."
+        },
+        {
+          id: "report_oob",
+          title: "Зателефонувати в IT / SecOps з іншого пристрою",
+          sub: "Повідомити про інцидент поза корпоративною мережею."
+        },
+        {
+          id: "check_backups",
+          title: "Перевірити офлайн-бекапи та nomoreransom.org",
+          sub: "Оцінити шлях відновлення без контакту зі зловмисниками."
+        },
+        {
+          id: "rotate_creds",
+          title: "Змінити паролі й відкликати сесії з чистого ПК",
+          sub: "Скинути токени на випадок крадіжки облікових даних."
+        },
+        {
+          id: "reboot_pc",
+          title: "Жорстко перезавантажити ПК кнопкою живлення",
+          sub: "Спроба «скинути вірус» через рестарт системи."
+        },
+        {
+          id: "quick_scan",
+          title: "Запустити «Швидкий скан» антивірусом і чекати",
+          sub: "Спроба вилікувати активну машину до ізоляції."
+        },
+        {
+          id: "delete_locked",
+          title: "Видалити файли .locked та записку про викуп",
+          sub: "«Навести порядок» і прибрати сліди атаки."
+        },
+        {
+          id: "email_infected",
+          title: "Написати колегам лист-попередження з цього ж ПК",
+          sub: "Використати відкриту робочу пошту на зараженій машині."
+        },
+        {
+          id: "pay_ransom",
+          title: "Переказати $4 500 у BTC, щоб швидше відновити роботу",
+          sub: "Виконати вимогу авторів записки про викуп."
+        }
+      ];
+
+      const scoreVal = document.getElementById("scoreVal");
+      const savedVal = document.getElementById("savedVal");
+      const stateVal = document.getElementById("stateVal");
+      const procVal = document.getElementById("procVal");
+      const alertStrip = document.getElementById("alertStrip");
+      const alertText = document.getElementById("alertText");
+      const netBadge = document.getElementById("netBadge");
+      const localFiles = document.getElementById("localFiles");
+      const nasFiles = document.getElementById("nasFiles");
+      const localCount = document.getElementById("localCount");
+      const nasCount = document.getElementById("nasCount");
+      const noteToggleBtn = document.getElementById("noteToggleBtn");
+      const ransomNoteBox = document.getElementById("ransomNoteBox");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const actionsList = document.getElementById("actionsList");
+      const irLog = document.getElementById("irLog");
+      const progressBar = document.getElementById("progressBar");
+      const verdictTitle = document.getElementById("verdictTitle");
+      const verdictBody = document.getElementById("verdictBody");
+      const playbookBtn = document.getElementById("playbookBtn");
+      const playbookBox = document.getElementById("playbookBox");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let files = [];
+      let usedActions = {};
+      let logs = [];
+      let score = 0;
+      let netOnline = true;
+      let procAlive = true;
+      let ramPreserved = true;
+      let evidenceLost = false;
+      let paidRansom = false;
+      let paused = false;
+      let timerHandle = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3200);
+      }
+
+      function nowTime() {
+        return new Date().toTimeString().slice(0, 8);
+      }
+
+      function addLog(kind, label, text) {
+        logs.unshift({ time: nowTime(), kind, label, text });
+        renderLog();
+      }
+
+      function encryptNextFile(preferNas) {
+        if (!procAlive) return null;
+        let target = null;
+        if (preferNas && netOnline) {
+          target = files.find((f) => f.scope === "nas" && f.state === "clean");
+        }
+        if (!target) {
+          target = files.find((f) => f.scope === "local" && f.state === "clean");
+        }
+        if (target) {
+          target.state = "locked";
+          return target;
+        }
+        return null;
+      }
+
+      function stopTimer() {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        timerHandle = setInterval(() => {
+          if (paused || !procAlive) return;
+          const victim = encryptNextFile(true);
+          if (victim) {
+            addLog(
+              "bad",
+              "ШИФРУВАННЯ",
+              `Файл ${victim.name} -> ${victim.name}.locked (${victim.scope === "nas" ? "поширення мережею \\\\NAS-FIN!" : "локальний диск"})`
+            );
+            renderAll();
+          } else {
+            stopTimer();
+            updateVerdict();
+          }
+        }, 6500);
+      }
+
+      function handleAction(id) {
+        if (usedActions[id]) return;
+
+        let delta = 0;
+        let kind = "good";
+        let badge = "OK";
+        let msg = "";
+
+        if (id === "isolate_net") {
+          netOnline = false;
+          files.forEach((f) => {
+            if (f.scope === "nas" && f.state === "clean") f.state = "safe";
+          });
+          delta = Object.keys(usedActions).length === 0 ? 25 : 18;
+          badge = delta === 25 ? "+25 ІДЕАЛЬНО" : `+${delta} ДОБРЕ`;
+          msg = "Мережу розірвано! Захищено вцілілі файли на \\\\NAS-FIN, зупинено витік даних і зв'язок із C2-сервером. Живлення ПК залишено увімкненим, тож RAM доступна для форензики.";
+        } else if (id === "save_note") {
+          if (evidenceLost) {
+            kind = "warn";
+            badge = "+0 ПІЗНО";
+            msg = "Частину доказів уже було видалено раніше — фіксувати майже нічого.";
+          } else {
+            delta = 15;
+            badge = "+15 ДОКАЗИ";
+            msg = "Записку та PID 4820 зафіксовано. Ці індикатори допомагають визначити сімейство шифрувальника та перевірити наявність безкоштовного дешифратора.";
+          }
+        } else if (id === "kill_proc") {
+          procAlive = false;
+          stopTimer();
+          files.forEach((f) => {
+            if (f.state === "clean") f.state = "safe";
+          });
+          if (!netOnline) {
+            delta = 15;
+            badge = "+15 ЛОКАЛІЗОВАНО";
+            msg = "Процес зупинено після ізоляції мережі. Локальні файли вціліли, активна фаза на цьому ПК припинена.";
+          } else {
+            delta = 12;
+            kind = "warn";
+            badge = "+12 ЧАСТКОВО";
+            msg = "Процес зупинено на цьому ПК, але мережа досі активна! Інший процес або заражений сусідній хост досі можуть шифрувати \\\\NAS-FIN.";
+          }
+        } else if (id === "report_oob") {
+          delta = 15;
+          badge = "+15 ВІРНО";
+          msg = "Сповіщення передано поза інфікованою мережею. Команда безпеки може перевірити інші хости, контролер домену та логи доступу.";
+        } else if (id === "check_backups") {
+          if (!netOnline || !procAlive) {
+            delta = 15;
+            badge = "+15 ВІДНОВЛЕННЯ";
+            msg = "Правильно робити це після локалізації загрози: спочатку чиста ОС, далі перевірені офлайн або імутабельні бекапи (схема 3-2-1-1-0).";
+          } else {
+            delta = 8;
+            kind = "warn";
+            badge = "+8 РАНО";
+            msg = "Не підключай резервні диски до активного зараженого ПК! Спочатку ізолюй мережу та зупини шифрування.";
+          }
+        } else if (id === "rotate_creds") {
+          if (!netOnline || !procAlive) {
+            delta = 15;
+            badge = "+15 ГІГІЄНА";
+            msg = "Зміна паролів і скидання активних сесій із чистого пристрою знижує ризик повторного входу (багато шифрувальників спершу запускають інфостілер).";
+          } else {
+            delta = 8;
+            kind = "warn";
+            badge = "+8 РАНО";
+            msg = "Ідея правильна, але робити це доцільно саме з чистого ізольованого пристрою після локалізації інциденту.";
+          }
+        } else if (id === "reboot_pc") {
+          ramPreserved = false;
+          delta = -20;
+          kind = "bad";
+          badge = "-20 ПОМИЛКА";
+          const extra = encryptNextFile(true);
+          msg = "Перезавантаження стирає оперативну пам'ять (там інколи лишаються ключі або мережеві індикатори), а автозапуск шифрувальника часто запускає процес знову." + (extra ? ` Після старту зашифровано ще ${extra.name}.` : "");
+        } else if (id === "quick_scan") {
+          delta = -10;
+          kind = "warn";
+          badge = "-10 ГАЯННЯ ЧАСУ";
+          const extra = encryptNextFile(true);
+          msg = "Швидкий скан триває занадто довго й не зупиняє зараження інших хостів у мережі." + (extra ? ` Поки тривало сканування, втрачено ${extra.name}.` : "");
+        } else if (id === "delete_locked") {
+          evidenceLost = true;
+          delta = -20;
+          kind = "bad";
+          badge = "-20 ВТРАТА ДАНИХ";
+          msg = "Видалення файлів .locked та записки знищує докази для розслідування і прибирає шанс розшифрувати дані пізніше, якщо з'явиться ключ/дешифратор.";
+        } else if (id === "email_infected") {
+          delta = -15;
+          kind = "bad";
+          badge = "-15 РИЗИК";
+          msg = "Використання зараженого ПК для переписки зберігає активність у скомпрометованому середовищі (а обліковка може вже бути в руках нападників). Повідомляти варто з іншого пристрою.";
+        } else if (id === "pay_ransom") {
+          paidRansom = true;
+          delta = -40;
+          kind = "bad";
+          badge = "-40 КРИТИЧНО";
+          msg = "Оплата викупу не гарантує робочих ключів дешифрування, заохочує повторні атаки та часто не вирішує проблему витоку (подвійне вимагання).";
+        }
+
+        score = Math.max(0, Math.min(100, score + delta));
+        usedActions[id] = { kind, badge };
+        addLog(kind, badge, msg);
+        renderAll();
+      }
+
+      function renderFiles() {
+        localFiles.innerHTML = "";
+        nasFiles.innerHTML = "";
+
+        const locals = files.filter((f) => f.scope === "local");
+        const nases = files.filter((f) => f.scope === "nas");
+
+        const renderGroup = (list, container) => {
+          list.forEach((f) => {
+            const div = document.createElement("div");
+            let cls = "file-card";
+            let tag = "чистий";
+            if (f.state === "locked") { cls += " f-locked"; tag = ".locked"; }
+            else if (f.state === "safe") { cls += " f-safe"; tag = "вцілів"; }
+            div.className = cls;
+
+            const nameEl = document.createElement("span");
+            nameEl.className = "file-name";
+            nameEl.textContent = f.state === "locked" ? f.name + ".locked" : f.name;
+
+            const tagEl = document.createElement("span");
+            tagEl.className = "f-tag";
+            tagEl.textContent = tag;
+
+            div.appendChild(nameEl);
+            div.appendChild(tagEl);
+            container.appendChild(div);
+          });
+        };
+
+        renderGroup(locals, localFiles);
+        renderGroup(nases, nasFiles);
+
+        const lLocked = locals.filter((f) => f.state === "locked").length;
+        const nLocked = nases.filter((f) => f.state === "locked").length;
+        localCount.textContent = `Зашифровано: ${lLocked}/${locals.length}`;
+        nasCount.textContent = `Зашифровано: ${nLocked}/${nases.length}`;
+      }
+
+      function renderActions() {
+        actionsList.innerHTML = "";
+        ACTIONS.forEach((a) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const used = usedActions[a.id];
+          btn.className = "act-btn" + (used ? ` res-${used.kind}` : "");
+          btn.disabled = Boolean(used);
+
+          const left = document.createElement("div");
+          const t = document.createElement("div");
+          t.className = "act-title";
+          t.textContent = a.title;
+          const s = document.createElement("div");
+          s.className = "act-sub";
+          s.textContent = a.sub;
+          left.appendChild(t);
+          left.appendChild(s);
+
+          const b = document.createElement("span");
+          b.className = "act-badge";
+          b.textContent = used ? used.badge : "Виконати";
+          if (used) {
+            b.style.color = used.kind === "good" ? "var(--accent)" : used.kind === "warn" ? "var(--warn)" : "var(--danger)";
+          }
+
+          btn.appendChild(left);
+          btn.appendChild(b);
+          btn.addEventListener("click", () => handleAction(a.id));
+          actionsList.appendChild(btn);
+        });
+      }
+
+      function renderLog() {
+        irLog.innerHTML = "";
+        if (logs.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.8rem";
+          empty.style.color = "var(--text-muted)";
+          empty.textContent = "Очікування твоїх дій...";
+          irLog.appendChild(empty);
+          return;
+        }
+        logs.forEach((entry) => {
+          const div = document.createElement("div");
+          div.className = `log-item log-${entry.kind}`;
+          const head = document.createElement("div");
+          head.className = "log-head";
+          const lbl = document.createElement("strong");
+          lbl.textContent = entry.label;
+          lbl.style.color = entry.kind === "good" ? "var(--accent)" : entry.kind === "warn" ? "var(--warn)" : "var(--danger)";
+          const tm = document.createElement("span");
+          tm.style.color = "var(--text-muted)";
+          tm.textContent = entry.time;
+          head.appendChild(lbl);
+          head.appendChild(tm);
+          const body = document.createElement("div");
+          body.className = "log-text";
+          body.textContent = entry.text;
+          div.appendChild(head);
+          div.appendChild(body);
+          irLog.appendChild(div);
+        });
+      }
+
+      function updateVerdict() {
+        const total = files.length;
+        const intact = files.filter((f) => f.state !== "locked").length;
+        const doneCount = Object.keys(usedActions).length;
+
+        if (paidRansom) {
+          verdictTitle.textContent = "Критична помилка: оплачено викуп";
+          verdictTitle.style.color = "var(--danger)";
+          verdictBody.textContent = `Вціліло файлів до оплати: ${intact}/${total}. Спробуй переграти сценарій без контакту зі зловмисниками та збережи еталонний план IR.`;
+        } else if (!netOnline && !procAlive) {
+          verdictTitle.textContent = score >= 75 ? "Інцидент успішно локалізовано!" : "Загрозу зупинено (із помилками)";
+          verdictTitle.style.color = score >= 75 ? "var(--accent)" : "var(--warn)";
+          verdictBody.textContent = `Оцінка IR: ${score}/100. Вціліло файлів: ${intact}/${total}. ` +
+            (ramPreserved && !evidenceLost ? "Докази та RAM збережено. " : "Частину доказів було втрачено. ") +
+            (doneCount < 5 ? "Доберіть кроки відновлення (звіт IT, бекапи, зміна паролів), щоб закрити максимум." : "Натисни кнопку збереження праворуч.");
+        } else if (!procAlive) {
+          verdictTitle.textContent = "Процес зупинено, але мережа ще ONLINE";
+          verdictTitle.style.color = "var(--warn)";
+          verdictBody.textContent = "Вимкни Wi-Fi / Ethernet, щоб виключити поширення загрози на мережеві диски.";
+        } else {
+          verdictTitle.textContent = "Інцидент триває...";
+          verdictTitle.style.color = "var(--danger)";
+          verdictBody.textContent = `Вціліло ${intact}/${total} файлів. Спочатку ізолюй мережу, збережи докази та зупини процес.`;
+        }
+      }
+
+      function renderHud() {
+        const intact = files.filter((f) => f.state !== "locked").length;
+        scoreVal.textContent = `${score} / 100`;
+        scoreVal.className = "hud-val " + (score >= 75 ? "c-ok" : score >= 40 ? "c-warn" : "c-bad");
+        progressBar.style.width = `${score}%`;
+
+        savedVal.textContent = `${intact} / ${files.length}`;
+        savedVal.className = "hud-val " + (intact >= 7 ? "c-ok" : intact >= 4 ? "c-warn" : "c-bad");
+
+        stateVal.textContent = `${netOnline ? "ONLINE" : "ISOLATED"} | ${ramPreserved ? "RAM OK" : "RAM ВТРАЧЕНО"}`;
+        stateVal.className = "hud-val " + (!netOnline && ramPreserved ? "c-ok" : "c-warn");
+
+        procVal.textContent = procAlive ? "АКТИВНИЙ (PID 4820)" : "ЗУПИНЕНО";
+        procVal.className = "hud-val " + (procAlive ? "c-bad" : "c-ok");
+
+        alertStrip.className = "alert-strip" + (!netOnline && !procAlive ? " contained" : "");
+        alertText.textContent = !netOnline && !procAlive
+          ? "[OK] ІНЦИДЕНТ ЛОКАЛІЗОВАНО: мережу ізольовано, процес зупинено."
+          : !netOnline
+            ? "[!] Мережа ізольована (NAS у безпеці), але процес ще шифрує локальні файли!"
+            : "[!] УВАГА: виявлено масову зміну розширень на .locked (кожні ~6 сек).";
+        netBadge.textContent = netOnline ? "LAN: CONNECTED" : "LAN: ISOLATED";
+      }
+
+      function renderAll() {
+        renderHud();
+        renderFiles();
+        renderActions();
+        updateVerdict();
+      }
+
+      function resetSim() {
+        stopTimer();
+        files = INITIAL_FILES.map((f) => ({ ...f }));
+        usedActions = {};
+        logs = [];
+        score = 0;
+        netOnline = true;
+        procAlive = true;
+        ramPreserved = true;
+        evidenceLost = false;
+        paidRansom = false;
+        paused = false;
+        pauseBtn.textContent = "Пауза";
+        addLog("bad", "ДЕТЕКТ", "Користувач відкрив invoice_2026_12.pdf.exe. Файл Tax_Scan.pdf уже зашифровано.");
+        renderAll();
+        startTimer();
+      }
+
+      noteToggleBtn.addEventListener("click", () => {
+        ransomNoteBox.classList.toggle("hidden");
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        paused = !paused;
+        pauseBtn.textContent = paused ? "Продовжити" : "Пауза";
+      });
+
+      resetBtn.addEventListener("click", resetSim);
+
+      playbookBtn.addEventListener("click", () => {
+        const hidden = playbookBox.classList.toggle("hidden");
+        playbookBtn.textContent = hidden ? "Показати еталонний план IR" : "Сховати еталонний план IR";
+      });
+
+      markDoneBtn.addEventListener("click", () => {
+        const done = Object.keys(usedActions).length;
+        if (done < 3) {
+          showToast(`Виконай хоча б 3 дії реагування (зараз ${done}/3)`);
+          return;
+        }
+        const intact = files.filter((f) => f.state !== "locked").length;
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { score, savedFiles: intact, totalFiles: files.length });
+        }
+        showToast(`[OK] Вправу #16 (${score}/100) збережено у BritvaSec Lab`);
+      });
+
+      resetSim();
+    })();
+  </script>
+</body>
+</html>
