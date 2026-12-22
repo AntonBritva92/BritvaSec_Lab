@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #19: Браузерний міні-SOC - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 18px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .hud-card {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+
+    .hud-lbl { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 3px; }
+    .hud-val { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+    .c-ok { color: var(--accent) !important; }
+    .c-warn { color: var(--warn) !important; }
+    .c-bad { color: var(--danger) !important; }
+    .c-info { color: var(--info) !important; }
+
+    .obj-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .obj-pill {
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .obj-pill.done {
+      border-color: rgba(0, 229, 160, 0.55);
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .soc-layout {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Filter Bar */
+    .siem-shell {
+      background: #070b12;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .siem-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1.6fr 0.8fr 0.8fr;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #0b111b;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .f-input, .f-select {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      outline: none;
+    }
+    .f-input:focus, .f-select:focus { border-color: var(--accent); }
+
+    .feed-wrap {
+      max-height: 490px;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-row {
+      display: grid;
+      grid-template-columns: 64px 52px 58px 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #0d1420;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .log-row:hover { background: #141f30; }
+    .log-row.selected { border-color: var(--info); background: rgba(56, 189, 248, 0.1); }
+    .log-row.pinned { box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55); }
+    .log-row.dismissed { opacity: 0.42; }
+
+    .sev-INFO { border-left-color: #475569; }
+    .sev-LOW { border-left-color: var(--info); }
+    .sev-MED { border-left-color: var(--warn); }
+    .sev-HIGH { border-left-color: var(--danger); }
+
+    .sev-badge {
+      text-align: center;
+      padding: 2px 4px;
+      border-radius: 4px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .sb-INFO { color: var(--text-muted); }
+    .sb-LOW { color: var(--info); border-color: rgba(56, 189, 248, 0.3); }
+    .sb-MED { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .sb-HIGH { color: var(--danger); border-color: rgba(251, 113, 133, 0.45); }
+
+    .log-src { color: var(--info); font-weight: 600; }
+    .log-sum { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-time { color: var(--text-muted); }
+
+    /* Inspector */
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin: 8px 0 12px;
+    }
+    .kv-table tr { border-bottom: 1px solid var(--border); }
+    .kv-table tr:last-child { border-bottom: none; }
+    .kv-table th {
+      text-align: left;
+      padding: 6px 8px 6px 0;
+      color: var(--text-muted);
+      font-weight: 500;
+      width: 34%;
+      vertical-align: top;
+    }
+    .kv-table td {
+      padding: 6px 0;
+      font-family: var(--font-mono);
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .raw-box {
+      padding: 9px 10px;
+      border-radius: 7px;
+      background: #060a10;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+      word-break: break-word;
+      margin-bottom: 12px;
+    }
+
+    .act-grid { display: flex; flex-direction: column; gap: 7px; }
+    .act-btn {
+      width: 100%;
+      text-align: left;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.14s ease;
+    }
+    .act-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-hover); }
+    .act-btn.danger:hover:not(:disabled) { border-color: var(--danger); }
+    .act-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .act-tag { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); font-weight: 400; }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 170px;
+      overflow-y: auto;
+      margin-top: 8px;
+    }
+
+    .audit-item {
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--info);
+      font-size: 0.77rem;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+    .ai-ok { border-left-color: var(--accent); color: var(--text); }
+    .ai-bad { border-left-color: var(--danger); color: var(--text); }
+    .ai-warn { border-left-color: var(--warn); color: var(--text); }
+
+    .debrief-box {
+      margin-top: 14px;
+      padding: 13px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    .debrief-box.db-ok { border-color: rgba(0, 229, 160, 0.55); }
+    .debrief-box.db-bad { border-color: rgba(251, 113, 133, 0.55); }
+
+    .ctrl-mini { padding: 4px 9px; font-size: 0.72rem; }
+    .ctrl-mini.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      min-height: 18px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 960px) {
+      .hud-grid { grid-template-columns: repeat(2, 1fr); }
+      .obj-bar, .soc-layout, .filter-bar { grid-template-columns: 1fr; }
+      .log-row { grid-template-columns: 58px 46px 52px 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Синтетичний потік логів (RFC 5737) - 100% локально у браузері
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l4">ВПРАВА #19 - Рівень 4: Хардкор</span>
+      </div>
+      <h1>Браузерний міні-SOC</h1>
+      <p>
+        Ти на зміні у SOC: у тебе є <strong>2 хвилини</strong>, щоб відфільтрувати корпоративний шум, знайти реальний ланцюжок атаки та нейтралізувати загрозу (IP нападника, скомпрометований акаунт і заражений хост), <strong>не поклавши роботу офісу</strong> хибним блокуванням серверів або адмінів.
+      </p>
+    </header>
+
+    <section class="hud-grid">
+      <div class="hud-card">
+        <div class="hud-lbl">Таймер зміни</div>
+        <div class="hud-val c-info" id="hudTimer">02:00</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Аптайм офісу</div>
+        <div class="hud-val c-ok" id="hudUptime">100%</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Оцінка SOC</div>
+        <div class="hud-val" id="hudScore">0 / 100</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Хибних блок. / Подій</div>
+        <div class="hud-val" id="hudMeta">0 FP | 0</div>
+      </div>
+    </section>
+
+    <section class="obj-bar">
+      <div class="obj-pill" id="objIp">[ ] 1. Заблокувати зовнішній IP атаки на FW</div>
+      <div class="obj-pill" id="objUser">[ ] 2. Відкликати сесію зламаного акаунта</div>
+      <div class="obj-pill" id="objHost">[ ] 3. Ізолювати заражений хост на EDR</div>
+    </section>
+
+    <div class="soc-layout">
+      <main>
+        <section class="siem-shell">
+          <div class="siem-topbar">
+            <span style="color: var(--accent);">SIEM Live Stream (corp-siem-01)</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="btn ctrl-mini active" id="spd1Btn">1x</button>
+              <button type="button" class="btn ctrl-mini" id="spd2Btn">2x</button>
+              <button type="button" class="btn ctrl-mini" id="pauseBtn">Пауза</button>
+              <button type="button" class="btn ctrl-mini" id="resetBtn">Спочатку</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="filterSearch" class="f-input" placeholder="Пошук: IP, user, host, PowerShell..." autocomplete="off">
+            <select id="filterSource" class="f-select">
+              <option value="ALL">Джерело: Усі</option>
+              <option value="AUTH">AUTH</option>
+              <option value="VPN">VPN</option>
+              <option value="EDR">EDR</option>
+              <option value="FW">FW</option>
+              <option value="DNS">DNS</option>
+            </select>
+            <select id="filterSev" class="f-select">
+              <option value="ALL">Рівень: Усі</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MED">MED</option>
+              <option value="LOW">LOW</option>
+              <option value="INFO">INFO</option>
+            </select>
+          </div>
+
+          <div class="feed-wrap" id="feedWrap"></div>
+        </section>
+
+        <div id="debriefBox" class="debrief-box hidden">
+          <div id="debriefTitle" style="font-weight: 700; font-size: 0.98rem; margin-bottom: 5px;"></div>
+          <div id="debriefBody" style="color: var(--text-muted);"></div>
+        </div>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.96rem;">Інспектор події</h2>
+            <span id="inspSev" class="sev-badge sb-INFO">-</span>
+          </div>
+
+          <p id="inspEmpty" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 8px;">
+            Клікни на будь-який рядок у потоці логів зліва, щоб розібрати деталі та застосувати дію реагування.
+          </p>
+
+          <div id="inspContent" class="hidden">
+            <table class="kv-table" id="inspTable"></table>
+            <div class="raw-box" id="inspRaw"></div>
+
+            <div class="act-grid">
+              <button type="button" class="act-btn danger" id="btnBlockIp">
+                <span id="lblBlockIp">Заблокувати IP на FW</span>
+                <span class="act-tag">Perimeter</span>
+              </button>
+              <button type="button" class="act-btn danger" id="btnIsolateHost">
+                <span id="lblIsolateHost">Ізолювати хост</span>
+                <span class="act-tag">EDR</span>
+              </button>
+              <button type="button" class="act-btn danger" id="btnLockUser">
+                <span id="lblLockUser">Відкликати сесію юзера</span>
+                <span class="act-tag">IAM</span>
+              </button>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 7px;">
+                <button type="button" class="btn" id="btnPin" style="font-size: 0.76rem; padding: 7px 8px;">
+                  Прикріпити
+                </button>
+                <button type="button" class="btn" id="btnDismiss" style="font-size: 0.76rem; padding: 7px 8px;">
+                  Це шум (FP)
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2 style="font-size: 0.94rem;">Журнал дій аналітика</h2>
+          <div class="audit-list" id="auditList"></div>
+        </section>
+
+        <section class="panel">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "19-mini-soc";
+
+      // Еталонні IOC атаки (синтетичні адреси RFC 5737 / RFC 1918)
+      const ATTACK_IP = "203.0.113.47";
+      const ATTACK_USER = "m.shevchenko";
+      const ATTACK_HOST = "WS-SALES-07";
+
+      const INITIAL_LOGS = [
+        { src: "DNS", sev: "INFO", ip: "198.51.100.24", host: "WS-FIN-02", user: "o.melnyk", eid: "DNS-Q", sum: "Query jira.corp.ua -> 10.0.10.15", raw: "src=198.51.100.24 q=jira.corp.ua type=A status=NOERROR", malicious: false },
+        { src: "AUTH", sev: "INFO", ip: "198.51.100.24", host: "WS-SALES-07", user: "m.shevchenko", eid: "4624", sum: "OK logon m.shevchenko (Kyiv Office NAT)", raw: "EventID=4624 LogonType=3 User=m.shevchenko SrcIP=198.51.100.24 Geo=UA-Kyiv", malicious: false },
+        { src: "FW", sev: "INFO", ip: "192.0.2.10", host: "SRV-ERP-01", user: "SYSTEM", eid: "FW-ALLOW", sum: "HTTPS outbound to update.microsoft.com (443)", raw: "action=ALLOW proto=TCP dst=192.0.2.10:443 bytes=14829100 app=ms-update", malicious: false },
+        { src: "AUTH", sev: "LOW", ip: "198.51.100.90", host: "WS-HR-03", user: "k.hnatyuk", eid: "4625", sum: "Failed VPN password (1/2) k.hnatyuk", raw: "EventID=4625 User=k.hnatyuk SrcIP=198.51.100.90 Geo=UA-Kyiv reason=BAD_PASSWORD", malicious: false },
+        { src: "FW", sev: "LOW", ip: "10.0.10.22", host: "DC-01", user: "svc-nessus", eid: "PORT-SCAN", sum: "Scheduled internal scan from 10.0.10.22", raw: "src=10.0.10.22 dst=10.0.10.5 ports=445,3389,5985 window=MAINTENANCE_OK", malicious: false },
+        { src: "VPN", sev: "INFO", ip: "198.51.100.90", host: "WS-HR-03", user: "k.hnatyuk", eid: "VPN-OK", sum: "VPN connected k.hnatyuk (after typo)", raw: "user=k.hnatyuk src=198.51.100.90 mfa=TOTP_PASS geo=UA-Kyiv", malicious: false }
+      ];
+
+      const STREAM_QUEUE = [
+        { src: "AUTH", sev: "MED", ip: "203.0.113.47", host: "VPN-GW-01", user: "o.melnyk", eid: "4625", sum: "Failed logon o.melnyk from 203.0.113.47", raw: "EventID=4625 User=o.melnyk SrcIP=203.0.113.47 Geo=NL-Hosting reason=BAD_PASSWORD", malicious: true },
+        { src: "DNS", sev: "INFO", ip: "198.51.100.24", host: "WS-MKT-11", user: "d.boiko", eid: "DNS-Q", sum: "Query slack.com -> OK", raw: "src=198.51.100.24 q=slack.com type=A status=NOERROR", malicious: false },
+        { src: "AUTH", sev: "MED", ip: "203.0.113.47", host: "VPN-GW-01", user: "v.bondar", eid: "4625", sum: "Failed logon v.bondar from 203.0.113.47", raw: "EventID=4625 User=v.bondar SrcIP=203.0.113.47 Geo=NL-Hosting reason=BAD_PASSWORD", malicious: true },
+        { src: "EDR", sev: "MED", ip: "10.0.10.5", host: "DC-01", user: "adm.taras", eid: "PROC-PS", sum: "PowerShell script on DC-01 by adm.taras", raw: "host=DC-01 user=adm.taras cmd='powershell.exe -File C:\\Ops\\AD-BackupHealth.ps1' signed=CORP_CA", malicious: false },
+        { src: "AUTH", sev: "MED", ip: "203.0.113.47", host: "VPN-GW-01", user: "i.kravets", eid: "4625", sum: "Failed logon i.kravets from 203.0.113.47", raw: "EventID=4625 User=i.kravets SrcIP=203.0.113.47 Geo=NL-Hosting reason=BAD_PASSWORD", malicious: true },
+        { src: "FW", sev: "LOW", ip: "198.51.100.24", host: "SRV-ERP-01", user: "SYSTEM", eid: "FW-ALLOW", sum: "Nightly backup burst to cloud storage", raw: "src=SRV-ERP-01 dst=192.0.2.10:443 bytes=94200122 job=veeam-incremental", malicious: false },
+        { src: "VPN", sev: "HIGH", ip: "203.0.113.47", host: "VPN-GW-01", user: "m.shevchenko", eid: "VPN-OK", sum: "ALERT: Impossible travel! m.shevchenko (NL)", raw: "user=m.shevchenko src=203.0.113.47 geo=NL-Hosting prev_ip=198.51.100.24(UA-Kyiv, 3m ago) mfa=BYPASS_LEGACY", malicious: true },
+        { src: "DNS", sev: "INFO", ip: "198.51.100.24", host: "WS-FIN-02", user: "o.melnyk", eid: "DNS-Q", sum: "Query docs.google.com -> OK", raw: "src=198.51.100.24 q=docs.google.com type=A status=NOERROR", malicious: false },
+        { src: "AUTH", sev: "INFO", ip: "10.0.10.5", host: "WS-IT-01", user: "adm.taras", eid: "4624", sum: "OK RDP adm.taras -> DC-01 (planned)", raw: "EventID=4624 LogonType=10 User=adm.taras SrcIP=10.0.10.5 Ticket=CHG-4419", malicious: false },
+        { src: "EDR", sev: "HIGH", ip: "203.0.113.47", host: "WS-SALES-07", user: "m.shevchenko", eid: "PROC-ENC", sum: "Hidden encoded PowerShell on WS-SALES-07", raw: "host=WS-SALES-07 user=m.shevchenko parent=explorer.exe cmd='powershell.exe -NoP -W Hidden -EncodedCommand <BASE64_DEMO_PAYLOAD>'", malicious: true },
+        { src: "DNS", sev: "LOW", ip: "198.51.100.24", host: "WS-DEV-04", user: "s.petrenko", eid: "DNS-Q", sum: "Query github.com -> OK", raw: "src=198.51.100.24 q=github.com type=A status=NOERROR", malicious: false },
+        { src: "DNS", sev: "HIGH", ip: "203.0.113.47", host: "WS-SALES-07", user: "m.shevchenko", eid: "DNS-C2", sum: "Suspicious lookup cdn-sync-ua.top -> 203.0.113.47", raw: "host=WS-SALES-07 q=cdn-sync-ua.top answer=203.0.113.47 newly_registered_domain=3d", malicious: true },
+        { src: "FW", sev: "INFO", ip: "198.51.100.24", host: "WS-FIN-02", user: "o.melnyk", eid: "FW-ALLOW", sum: "HTTPS outbound to client-bank.ua (443)", raw: "src=198.51.100.24 dst=192.0.2.55:443 bytes=24810 status=OK", malicious: false },
+        { src: "FW", sev: "HIGH", ip: "203.0.113.47", host: "WS-SALES-07", user: "m.shevchenko", eid: "C2-BEACON", sum: "Periodic TLS beacon -> 203.0.113.47:443 (every 15s)", raw: "src=WS-SALES-07 dst=203.0.113.47:443 sni=cdn-sync-ua.top pattern=BEACON_JITTER_2%", malicious: true },
+        { src: "EDR", sev: "LOW", ip: "10.0.10.22", host: "SRV-ERP-01", user: "svc-nessus", eid: "PROC-SCAN", sum: "Vulnerability check completed (0 errors)", raw: "host=SRV-ERP-01 scanner=10.0.10.22 job=weekly-audit status=DONE", malicious: false },
+        { src: "AUTH", sev: "LOW", ip: "198.51.100.24", host: "WS-MKT-11", user: "d.boiko", eid: "4625", sum: "Failed screen unlock d.boiko (1/1)", raw: "EventID=4625 User=d.boiko SrcIP=198.51.100.24 reason=CAPS_LOCK_TYPO", malicious: false },
+        { src: "EDR", sev: "HIGH", ip: "203.0.113.47", host: "WS-SALES-07", user: "m.shevchenko", eid: "EXFIL-STAGE", sum: "Archive staging C:\\Temp\\clients_q4.zip", raw: "host=WS-SALES-07 user=m.shevchenko file=C:\\Temp\\clients_q4.zip size=48MB dst=203.0.113.47", malicious: true },
+        { src: "FW", sev: "INFO", ip: "192.0.2.10", host: "WS-IT-01", user: "adm.taras", eid: "FW-ALLOW", sum: "OS security patch download", raw: "src=10.0.10.5 dst=192.0.2.10:443 bytes=11842200", malicious: false }
+      ];
+
+      // DOM
+      const hudTimer = document.getElementById("hudTimer");
+      const hudUptime = document.getElementById("hudUptime");
+      const hudScore = document.getElementById("hudScore");
+      const hudMeta = document.getElementById("hudMeta");
+      const objIp = document.getElementById("objIp");
+      const objUser = document.getElementById("objUser");
+      const objHost = document.getElementById("objHost");
+      const spd1Btn = document.getElementById("spd1Btn");
+      const spd2Btn = document.getElementById("spd2Btn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const filterSearch = document.getElementById("filterSearch");
+      const filterSource = document.getElementById("filterSource");
+      const filterSev = document.getElementById("filterSev");
+      const feedWrap = document.getElementById("feedWrap");
+      const debriefBox = document.getElementById("debriefBox");
+      const debriefTitle = document.getElementById("debriefTitle");
+      const debriefBody = document.getElementById("debriefBody");
+      const inspSev = document.getElementById("inspSev");
+      const inspEmpty = document.getElementById("inspEmpty");
+      const inspContent = document.getElementById("inspContent");
+      const inspTable = document.getElementById("inspTable");
+      const inspRaw = document.getElementById("inspRaw");
+      const btnBlockIp = document.getElementById("btnBlockIp");
+      const lblBlockIp = document.getElementById("lblBlockIp");
+      const btnIsolateHost = document.getElementById("btnIsolateHost");
+      const lblIsolateHost = document.getElementById("lblIsolateHost");
+      const btnLockUser = document.getElementById("btnLockUser");
+      const lblLockUser = document.getElementById("lblLockUser");
+      const btnPin = document.getElementById("btnPin");
+      const btnDismiss = document.getElementById("btnDismiss");
+      const auditList = document.getElementById("auditList");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let logs = [];
+      let queueIdx = 0;
+      let logSeq = 1;
+      let selectedId = null;
+      let blockedIps = new Set();
+      let isolatedHosts = new Set();
+      let lockedUsers = new Set();
+      let pinnedIds = new Set();
+      let dismissedIds = new Set();
+      let auditEntries = [];
+      let timeLeft = 120;
+      let uptime = 100;
+      let score = 0;
+      let fpCount = 0;
+      let speed = 1;
+      let paused = false;
+      let ended = false;
+      let tickTimer = null;
+      let streamTimer = null;
+      let toastTimer = null;
+
+      function clamp(min, max, v) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, sec);
+        return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+      }
+
+      function nowStamp() {
+        return new Date().toTimeString().slice(0, 8);
+      }
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3000);
+      }
+
+      function addAudit(kind, text) {
+        auditEntries.unshift({ time: nowStamp(), kind, text });
+        renderAudit();
+      }
+
+      function pushLog(template) {
+        const item = {
+          id: logSeq++,
+          time: nowStamp(),
+          ...template
+        };
+        logs.unshift(item);
+        return item;
+      }
+
+      function clearTimers() {
+        if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+        if (streamTimer) { clearInterval(streamTimer); streamTimer = null; }
+      }
+
+      function startStreamTimer() {
+        if (streamTimer) clearInterval(streamTimer);
+        const ms = speed === 2 ? 1400 : 2800;
+        streamTimer = setInterval(() => {
+          if (paused || ended) return;
+          if (queueIdx < STREAM_QUEUE.length) {
+            const next = STREAM_QUEUE[queueIdx++];
+            // Якщо IP/хост/акаунт уже заблоковано, зупиняємо пізні стадії атаки
+            if (next.malicious && next.eid === "EXFIL-STAGE" &&
+                (blockedIps.has(ATTACK_IP) || isolatedHosts.has(ATTACK_HOST))) {
+              pushLog({
+                src: "FW",
+                sev: "INFO",
+                ip: ATTACK_IP,
+                host: ATTACK_HOST,
+                user: ATTACK_USER,
+                eid: "FW-DROP",
+                sum: "Blocked C2/Exfil attempt (threat already contained)",
+                raw: "action=DROP src=" + ATTACK_HOST + " dst=" + ATTACK_IP + " rule=SOC_CONTAINMENT",
+                malicious: false
+              });
+            } else {
+              pushLog(next);
+            }
+            renderFeed();
+            renderHud();
+          }
+        }, ms);
+      }
+
+      function startClockTimer() {
+        if (tickTimer) clearInterval(tickTimer);
+        tickTimer = setInterval(() => {
+          if (paused || ended) return;
+          timeLeft--;
+          renderHud();
+          if (timeLeft <= 0) {
+            finishRound("timeout");
+          }
+        }, 1000);
+      }
+
+      function hasAllObjectives() {
+        return blockedIps.has(ATTACK_IP) && lockedUsers.has(ATTACK_USER) && isolatedHosts.has(ATTACK_HOST);
+      }
+
+      function finishRound(reason) {
+        if (ended) return;
+        ended = true;
+        clearTimers();
+        debriefBox.classList.remove("hidden", "db-ok", "db-bad");
+
+        if (reason === "win") {
+          if (uptime >= 90 && fpCount === 0) {
+            score = clamp(0, 100, score + 10);
+          }
+          debriefBox.classList.add("db-ok");
+          debriefTitle.style.color = "var(--accent)";
+          debriefTitle.textContent = `Атаку нейтралізовано! Оцінка: ${score}/100`;
+          debriefBody.textContent = `Загрозу локалізовано за ${formatTime(120 - timeLeft)}, аптайм офісу: ${uptime}%, хибних блокувань: ${fpCount}. Ти точно пов'язав ланцюжок: password spraying з ${ATTACK_IP} -> impossible travel (Kyiv -> NL за 3 хв) -> вхід ${ATTACK_USER} -> прихований PowerShell і beacon на ${ATTACK_HOST}.`;
+        } else if (reason === "downtime") {
+          debriefBox.classList.add("db-bad");
+          debriefTitle.style.color = "var(--danger)";
+          debriefTitle.textContent = "Критичний даунтайм: офіс зупинився";
+          debriefBody.textContent = "Через хибні блокування критичних систем або NAT-шлюзу робота компанії паралізована. Спробуй ще раз: спершу зіставляй IP, час і квитки обслуговування перед блокуванням.";
+        } else {
+          debriefBox.classList.add("db-bad");
+          debriefTitle.style.color = "var(--warn)";
+          debriefTitle.textContent = `Час зміни вийшов (${score}/100)`;
+          const miss = [];
+          if (!blockedIps.has(ATTACK_IP)) miss.push(`IP ${ATTACK_IP}`);
+          if (!lockedUsers.has(ATTACK_USER)) miss.push(`акаунт ${ATTACK_USER}`);
+          if (!isolatedHosts.has(ATTACK_HOST)) miss.push(`хост ${ATTACK_HOST}`);
+          debriefBody.textContent = "Не встиг закрити: " + miss.join(", ") + ". У потоці скористайся фільтром HIGH або пошуком по IP / PowerShell.";
+        }
+
+        renderHud();
+        renderInspector();
+      }
+
+      function applyAction(type) {
+        if (ended) return;
+        const ev = logs.find((l) => l.id === selectedId);
+        if (!ev) return;
+
+        if (type === "ip") {
+          const ip = ev.ip;
+          if (blockedIps.has(ip)) return;
+          blockedIps.add(ip);
+
+          if (ip === ATTACK_IP) {
+            score = clamp(0, 100, score + 30);
+            addAudit("ok", `[+30] Заблоковано ${ip} на FW. Password spraying і канал C2 перекрито.`);
+          } else if (ip === "198.51.100.24") {
+            uptime = Math.max(0, uptime - 60);
+            score = clamp(0, 100, score - 35);
+            fpCount++;
+            addAudit("bad", `[-35 | Аптайм -60%] Ти заблокував офісний NAT (${ip})! Поклав інтернет усьому офісу.`);
+          } else if (ip === "192.0.2.10") {
+            uptime = Math.max(0, uptime - 30);
+            score = clamp(0, 100, score - 20);
+            fpCount++;
+            addAudit("bad", `[-20 | Аптайм -30%] Заблоковано оновлення/хмару бекапів (${ip}).`);
+          } else if (ip === "10.0.10.5") {
+            uptime = Math.max(0, uptime - 25);
+            score = clamp(0, 100, score - 20);
+            fpCount++;
+            addAudit("bad", `[-20 | Аптайм -25%] Відрізано робочу станцію адміна (${ip}, тікет CHG-4419).`);
+          } else if (ip === "10.0.10.22") {
+            uptime = Math.max(0, uptime - 10);
+            score = clamp(0, 100, score - 10);
+            fpCount++;
+            addAudit("warn", `[-10 | Аптайм -10%] Заблоковано внутрішній сканер вразливостей (${ip}).`);
+          } else {
+            uptime = Math.max(0, uptime - 5);
+            score = clamp(0, 100, score - 10);
+            fpCount++;
+            addAudit("warn", `[-10 | Аптайм -5%] Хибне блокування домашнього IP працівника (${ip}).`);
+          }
+        }
+
+        if (type === "host") {
+          const host = ev.host;
+          if (isolatedHosts.has(host)) return;
+          isolatedHosts.add(host);
+
+          if (host === ATTACK_HOST) {
+            score = clamp(0, 100, score + 30);
+            addAudit("ok", `[+30] Ізольовано заражений хост ${host} на EDR. Beacon і вивантаження архіву зупинено.`);
+          } else if (host === "DC-01") {
+            uptime = Math.max(0, uptime - 50);
+            score = clamp(0, 100, score - 35);
+            fpCount++;
+            addAudit("bad", `[-35 | Аптайм -50%] Ізольовано Domain Controller (DC-01)! Авторизація в компанії лягла.`);
+          } else if (host === "SRV-ERP-01") {
+            uptime = Math.max(0, uptime - 45);
+            score = clamp(0, 100, score - 30);
+            fpCount++;
+            addAudit("bad", `[-30 | Аптайм -45%] Ізольовано ERP-сервер (${host}) через плановий бекап.`);
+          } else if (host === "VPN-GW-01") {
+            uptime = Math.max(0, uptime - 40);
+            score = clamp(0, 100, score - 25);
+            fpCount++;
+            addAudit("bad", `[-25 | Аптайм -40%] Заблоковано весь VPN-шлюз замість IP зловмисника!`);
+          } else {
+            uptime = Math.max(0, uptime - 12);
+            score = clamp(0, 100, score - 15);
+            fpCount++;
+            addAudit("warn", `[-15 | Аптайм -12%] Ізольовано чистий робочий ПК (${host}).`);
+          }
+        }
+
+        if (type === "user") {
+          const u = ev.user;
+          if (lockedUsers.has(u) || u === "SYSTEM") return;
+          lockedUsers.add(u);
+
+          if (u === ATTACK_USER) {
+            score = clamp(0, 100, score + 30);
+            addAudit("ok", `[+30] Акаунт ${u} заблоковано, активні сесії відкликано.`);
+          } else if (u === "adm.taras") {
+            uptime = Math.max(0, uptime - 35);
+            score = clamp(0, 100, score - 30);
+            fpCount++;
+            addAudit("bad", `[-30 | Аптайм -35%] Заблоковано адміна (${u}) під час планового обслуговування.`);
+          } else {
+            uptime = Math.max(0, uptime - 6);
+            score = clamp(0, 100, score - 10);
+            fpCount++;
+            addAudit("warn", `[-10 | Аптайм -6%] Заблоковано невинного працівника (${u}) - його вхід не був успішним.`);
+          }
+        }
+
+        if (uptime <= 0) {
+          finishRound("downtime");
+        } else if (hasAllObjectives()) {
+          finishRound("win");
+        } else {
+          renderHud();
+          renderInspector();
+        }
+      }
+
+      function renderHud() {
+        hudTimer.textContent = formatTime(timeLeft);
+        hudTimer.className = "hud-val " + (timeLeft <= 20 ? "c-bad" : timeLeft <= 45 ? "c-warn" : "c-info");
+
+        hudUptime.textContent = `${uptime}%`;
+        hudUptime.className = "hud-val " + (uptime >= 85 ? "c-ok" : uptime >= 50 ? "c-warn" : "c-bad");
+
+        hudScore.textContent = `${score} / 100`;
+        hudScore.className = "hud-val " + (score >= 80 ? "c-ok" : score >= 40 ? "c-warn" : "c-bad");
+
+        hudMeta.textContent = `${fpCount} FP | ${logs.length}`;
+
+        objIp.classList.toggle("done", blockedIps.has(ATTACK_IP));
+        objIp.textContent = (blockedIps.has(ATTACK_IP) ? "[OK] " : "[ ] ") + "1. Заблокувати IP атаки на FW";
+
+        objUser.classList.toggle("done", lockedUsers.has(ATTACK_USER));
+        objUser.textContent = (lockedUsers.has(ATTACK_USER) ? "[OK] " : "[ ] ") + "2. Відкликати сесію акаунта";
+
+        objHost.classList.toggle("done", isolatedHosts.has(ATTACK_HOST));
+        objHost.textContent = (isolatedHosts.has(ATTACK_HOST) ? "[OK] " : "[ ] ") + "3. Ізолювати заражений хост";
+      }
+
+      function renderFeed() {
+        const q = filterSearch.value.trim().toLowerCase();
+        const src = filterSource.value;
+        const sev = filterSev.value;
+
+        const filtered = logs.filter((l) => {
+          if (src !== "ALL" && l.src !== src) return false;
+          if (sev !== "ALL" && l.sev !== sev) return false;
+          if (q) {
+            const hay = `${l.ip} ${l.host} ${l.user} ${l.src} ${l.eid} ${l.sum} ${l.raw}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        feedWrap.innerHTML = "";
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.padding = "18px";
+          empty.style.fontFamily = "var(--font-mono)";
+          empty.style.fontSize = "0.78rem";
+          empty.style.color = "var(--text-muted)";
+          empty.textContent = "За поточним фільтром подій немає.";
+          feedWrap.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach((ev) => {
+          const row = document.createElement("div");
+          let cls = `log-row sev-${ev.sev}`;
+          if (ev.id === selectedId) cls += " selected";
+          if (pinnedIds.has(ev.id)) cls += " pinned";
+          if (dismissedIds.has(ev.id)) cls += " dismissed";
+          row.className = cls;
+
+          const tm = document.createElement("span");
+          tm.className = "log-time";
+          tm.textContent = ev.time;
+
+          const sb = document.createElement("span");
+          sb.className = `sev-badge sb-${ev.sev}`;
+          sb.textContent = ev.sev;
+
+          const sr = document.createElement("span");
+          sr.className = "log-src";
+          sr.textContent = ev.src;
+
+          const sm = document.createElement("span");
+          sm.className = "log-sum";
+          sm.textContent = (pinnedIds.has(ev.id) ? "[PIN] " : "") + ev.sum;
+
+          row.appendChild(tm);
+          row.appendChild(sb);
+          row.appendChild(sr);
+          row.appendChild(sm);
+
+          row.addEventListener("click", () => {
+            selectedId = ev.id;
+            renderFeed();
+            renderInspector();
+          });
+
+          feedWrap.appendChild(row);
+        });
+      }
+
+      function renderInspector() {
+        const ev = logs.find((l) => l.id === selectedId);
+        if (!ev) {
+          inspEmpty.classList.remove("hidden");
+          inspContent.classList.add("hidden");
+          inspSev.textContent = "-";
+          inspSev.className = "sev-badge sb-INFO";
+          return;
+        }
+
+        inspEmpty.classList.add("hidden");
+        inspContent.classList.remove("hidden");
+        inspSev.textContent = ev.sev;
+        inspSev.className = `sev-badge sb-${ev.sev}`;
+
+        inspTable.innerHTML = "";
+        const pairs = [
+          ["Час / Event", `${ev.time} (${ev.eid})`],
+          ["Джерело", ev.src],
+          ["Src IP", ev.ip],
+          ["Хост", ev.host],
+          ["Акаунт", ev.user]
+        ];
+        pairs.forEach(([k, v]) => {
+          const tr = document.createElement("tr");
+          const th = document.createElement("th");
+          th.textContent = k;
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(th);
+          tr.appendChild(td);
+          inspTable.appendChild(tr);
+        });
+
+        inspRaw.textContent = ev.raw;
+
+        const ipBlocked = blockedIps.has(ev.ip);
+        lblBlockIp.textContent = ipBlocked ? `[OK] IP ${ev.ip} заблоковано` : `Заблокувати IP ${ev.ip}`;
+        btnBlockIp.disabled = ended || ipBlocked;
+
+        const hostIso = isolatedHosts.has(ev.host);
+        lblIsolateHost.textContent = hostIso ? `[OK] Хост ${ev.host} ізольовано` : `Ізолювати хост ${ev.host}`;
+        btnIsolateHost.disabled = ended || hostIso;
+
+        const isSys = ev.user === "SYSTEM";
+        const uLocked = lockedUsers.has(ev.user);
+        lblLockUser.textContent = isSys
+          ? "Системний акаунт (не блокується)"
+          : uLocked
+            ? `[OK] Юзер ${ev.user} заблокований`
+            : `Відкликати сесію ${ev.user}`;
+        btnLockUser.disabled = ended || isSys || uLocked;
+
+        btnPin.textContent = pinnedIds.has(ev.id) ? "Зняти пін" : "Прикріпити";
+        btnDismiss.textContent = dismissedIds.has(ev.id) ? "Повернути лог" : "Це шум (FP)";
+      }
+
+      function renderAudit() {
+        auditList.innerHTML = "";
+        if (auditEntries.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.76rem";
+          empty.style.color = "var(--text-muted)";
+          empty.textContent = "Дій ще не було. Спостерігай за потоком і аналізуй аномалії.";
+          auditList.appendChild(empty);
+          return;
+        }
+        auditEntries.forEach((a) => {
+          const div = document.createElement("div");
+          div.className = `audit-item ai-${a.kind}`;
+          div.textContent = `[${a.time}] ${a.text}`;
+          auditList.appendChild(div);
+        });
+      }
+
+      function resetSim() {
+        clearTimers();
+        logs = [];
+        queueIdx = 0;
+        logSeq = 1;
+        selectedId = null;
+        blockedIps = new Set();
+        isolatedHosts = new Set();
+        lockedUsers = new Set();
+        pinnedIds = new Set();
+        dismissedIds = new Set();
+        auditEntries = [];
+        timeLeft = 120;
+        uptime = 100;
+        score = 0;
+        fpCount = 0;
+        paused = false;
+        ended = false;
+        pauseBtn.textContent = "Пауза";
+        debriefBox.classList.add("hidden");
+
+        INITIAL_LOGS.forEach((t) => pushLog(t));
+        // Перший підозрілий лог одразу підвантажуємо через 1 цикл
+        renderHud();
+        renderFeed();
+        renderInspector();
+        renderAudit();
+        startClockTimer();
+        startStreamTimer();
+      }
+
+      btnBlockIp.addEventListener("click", () => applyAction("ip"));
+      btnIsolateHost.addEventListener("click", () => applyAction("host"));
+      btnLockUser.addEventListener("click", () => applyAction("user"));
+
+      btnPin.addEventListener("click", () => {
+        if (!selectedId) return;
+        if (pinnedIds.has(selectedId)) pinnedIds.delete(selectedId);
+        else pinnedIds.add(selectedId);
+        renderFeed();
+        renderInspector();
+      });
+
+      btnDismiss.addEventListener("click", () => {
+        const ev = logs.find((l) => l.id === selectedId);
+        if (!ev) return;
+        if (dismissedIds.has(ev.id)) {
+          dismissedIds.delete(ev.id);
+        } else {
+          dismissedIds.add(ev.id);
+          if (ev.malicious && !ended) {
+            score = clamp(0, 100, score - 8);
+            addAudit("warn", `[-8] Увага: реальну подію (${ev.eid}) помилково закрито як шум.`);
+            renderHud();
+          }
+        }
+        renderFeed();
+        renderInspector();
+      });
+
+      [filterSearch, filterSource, filterSev].forEach((el) => {
+        el.addEventListener("input", renderFeed);
+        el.addEventListener("change", renderFeed);
+      });
+
+      spd1Btn.addEventListener("click", () => {
+        speed = 1;
+        spd1Btn.classList.add("active");
+        spd2Btn.classList.remove("active");
+        startStreamTimer();
+      });
+
+      spd2Btn.addEventListener("click", () => {
+        speed = 2;
+        spd2Btn.classList.add("active");
+        spd1Btn.classList.remove("active");
+        startStreamTimer();
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        if (ended) return;
+        paused = !paused;
+        pauseBtn.textContent = paused ? "Продовжити" : "Пауза";
+      });
+
+      resetBtn.addEventListener("click", resetSim);
+
+      markDoneBtn.addEventListener("click", () => {
+        if (!ended && !hasAllObjectives()) {
+          showToast("Заверши раунд або нейтралізуй усі 3 цілі атаки");
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, {
+            score,
+            uptime,
+            fp: fpCount
+          });
+        }
+        showToast(`[OK] Вправу #19 (${score}/100, аптайм ${uptime}%) збережено у BritvaSec Lab`);
+      });
+
+      resetSim();
+    })();
+  </script>
+</body>
+</html>
