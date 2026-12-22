@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #20: Симулятор DDoS і налаштування WAF - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 18px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .wave-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .wave-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .wave-btn:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .wave-btn.active { border-color: var(--accent); background: var(--accent-dim); }
+    .wave-kicker { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); margin-bottom: 2px; }
+    .wave-name { font-size: 0.84rem; font-weight: 600; }
+
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .hud-card {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+
+    .hud-lbl { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 3px; }
+    .hud-val { font-size: 1.2rem; font-weight: 700; color: var(--text); }
+    .c-ok { color: var(--accent) !important; }
+    .c-warn { color: var(--warn) !important; }
+    .c-bad { color: var(--danger) !important; }
+    .c-info { color: var(--info) !important; }
+
+    .waf-layout {
+      display: grid;
+      grid-template-columns: 1.48fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .canvas-shell {
+      background: #070b12;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .canvas-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 340px;
+    }
+
+    canvas#trafficCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: #0a1019;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mini-stat {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+    .mini-stat span { display: block; color: var(--text-muted); font-size: 0.68rem; margin-bottom: 2px; }
+
+    .ctrl-block {
+      padding: 12px 13px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      margin-bottom: 11px;
+    }
+
+    .ctrl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .ctrl-sub { font-size: 0.75rem; color: var(--text-muted); line-height: 1.4; margin-top: 5px; }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .seg-btn {
+      padding: 7px 6px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-row input { width: 18px; height: 18px; min-width: 18px; accent-color: var(--accent); cursor: pointer; }
+
+    .ctrl-mini { padding: 4px 10px; font-size: 0.72rem; }
+
+    .status-note {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-top: 10px;
+    }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      min-height: 18px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      .wave-bar, .hud-grid { grid-template-columns: repeat(2, 1fr); }
+      .waf-layout, .stat-strip { grid-template-columns: 1fr; }
+      .canvas-wrap { height: 290px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Локальна візуальна симуляція на Canvas - жодних реальних запитів
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l4">ВПРАВА #20 - Рівень 4: Хардкор</span>
+      </div>
+      <h1>Симулятор DDoS і налаштування WAF</h1>
+      <p>
+        Керуй правилами WAF на льоту під час різних хвиль трафіку. Завдання - стримати перевантаження Origin-сервера, не відсікаючи надто багато реальних відвідувачів через зайву жорсткість фільтрів.
+      </p>
+    </header>
+
+    <section class="wave-bar" id="waveBar"></section>
+
+    <section class="hud-grid">
+      <div class="hud-card">
+        <div class="hud-lbl">CPU Origin-сервера</div>
+        <div class="hud-val c-ok" id="hudCpu">0%</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Здоров'я / Аптайм</div>
+        <div class="hud-val c-ok" id="hudHealth">100%</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Пропущено людей (UX)</div>
+        <div class="hud-val c-ok" id="hudUx">100%</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-lbl">Відбито атак (WAF)</div>
+        <div class="hud-val c-info" id="hudBlock">0%</div>
+      </div>
+    </section>
+
+    <div class="waf-layout">
+      <main>
+        <section class="canvas-shell">
+          <div class="canvas-top">
+            <span id="waveBadge" style="color: var(--info);">Хвиля: Звичайний трафік</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="btn ctrl-mini" id="pauseBtn">Пауза</button>
+              <button type="button" class="btn ctrl-mini" id="resetBtn">Скинути</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="trafficCanvas"></canvas>
+          </div>
+
+          <div class="legend-row">
+            <span class="leg-item"><i class="dot" style="background: #00e5a0;"></i>Реальні користувачі</span>
+            <span class="leg-item"><i class="dot" style="background: #fb7185;"></i>HTTP-флуд (високий RPS/IP)</span>
+            <span class="leg-item"><i class="dot" style="background: #fbbf24;"></i>Розподілені боти (низький RPS/IP)</span>
+            <span class="leg-item"><i class="dot" style="background: #38bdf8;"></i>Заблоковано на WAF</span>
+          </div>
+        </section>
+
+        <section class="stat-strip">
+          <div class="mini-stat"><span>Всього запитів (імітація)</span><strong id="stTotal">0</strong></div>
+          <div class="mini-stat"><span>Відбито на Edge/WAF</span><strong id="stBlocked" class="c-info">0</strong></div>
+          <div class="mini-stat"><span>Хибні блокування людей</span><strong id="stFp" class="c-warn">0</strong></div>
+        </section>
+      </main>
+
+      <aside class="panel">
+        <h2 style="font-size: 0.98rem; margin-bottom: 10px;">Правила WAF / Edge Proxy</h2>
+
+        <div class="ctrl-block">
+          <div class="ctrl-head">
+            <label for="rateRange">Rate Limiting (ліміт / IP)</label>
+            <span id="rateVal" style="font-family: var(--font-mono); color: var(--accent);">120 req/s</span>
+          </div>
+          <input type="range" id="rateRange" min="15" max="200" step="5" value="120">
+          <div class="ctrl-sub">Обмежує частоту з однієї адреси. Низький поріг добре стримує грубий флуд, але може чіпати активних користувачів (напр., офісний NAT).</div>
+        </div>
+
+        <div class="ctrl-block">
+          <div class="ctrl-head">
+            <span>JS-челлендж (перевірка браузера)</span>
+          </div>
+          <div class="seg-group" id="jsGroup">
+            <button type="button" class="seg-btn active" data-js="off">Вимкнено</button>
+            <button type="button" class="seg-btn" data-js="soft">М'який</button>
+            <button type="button" class="seg-btn" data-js="strict">Жорсткий</button>
+          </div>
+          <div class="ctrl-sub">Перевіряє виконання JavaScript до входу на сервер. Жорсткий режим ріже більше ботів, але додає тертя та втрати конверсії людей.</div>
+        </div>
+
+        <div class="ctrl-block">
+          <label class="toggle-row">
+            <div>
+              <div style="font-size: 0.86rem; font-weight: 600;">Репутація IP та Geo-фільтр</div>
+              <div class="ctrl-sub">Відсіває частину відомих ботнет-діапазонів із невеликим ризиком хибних спрацювань.</div>
+            </div>
+            <input type="checkbox" id="optRep">
+          </label>
+        </div>
+
+        <div class="ctrl-block">
+          <label class="toggle-row">
+            <div>
+              <div style="font-size: 0.86rem; font-weight: 600;">Кешування статики на CDN</div>
+              <div class="ctrl-sub">Знімає частину повторного навантаження з Origin-сервера без блокування відвідувачів.</div>
+            </div>
+            <input type="checkbox" id="optCache">
+          </label>
+        </div>
+
+        <div class="status-note" id="liveAdvice">
+          Запусти атаку HTTP-флуду або ботнету вгорі та спостерігай за балансом між CPU, UX і відсотком блокування.
+        </div>
+
+        <div style="margin-top: 12px;">
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "20-ddos-waf";
+
+      const WAVES = [
+        { id: "normal", kicker: "ХВИЛЯ 1", name: "Звичайний трафік", legit: 4.5, flood: 0.0, smart: 0.4 },
+        { id: "flood", kicker: "ХВИЛЯ 2", name: "HTTP-флуд (грубий)", legit: 4.5, flood: 18.0, smart: 1.0 },
+        { id: "botnet", kicker: "ХВИЛЯ 3", name: "Розподілений ботнет", legit: 4.5, flood: 2.0, smart: 13.0 },
+        { id: "mixed", kicker: "ХВИЛЯ 4", name: "Змішаний пік", legit: 5.5, flood: 16.0, smart: 10.0 }
+      ];
+
+      const canvas = document.getElementById("trafficCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const waveBar = document.getElementById("waveBar");
+      const waveBadge = document.getElementById("waveBadge");
+      const hudCpu = document.getElementById("hudCpu");
+      const hudHealth = document.getElementById("hudHealth");
+      const hudUx = document.getElementById("hudUx");
+      const hudBlock = document.getElementById("hudBlock");
+      const stTotal = document.getElementById("stTotal");
+      const stBlocked = document.getElementById("stBlocked");
+      const stFp = document.getElementById("stFp");
+      const rateRange = document.getElementById("rateRange");
+      const rateVal = document.getElementById("rateVal");
+      const optRep = document.getElementById("optRep");
+      const optCache = document.getElementById("optCache");
+      const jsBtns = document.querySelectorAll("#jsGroup .seg-btn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const liveAdvice = document.getElementById("liveAdvice");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      let cw = 760;
+      let ch = 340;
+      let activeWave = WAVES[0];
+      let visitedWaves = new Set(["normal"]);
+      let jsMode = "off";
+      let paused = false;
+
+      let particles = [];
+      let rings = [];
+      let spawnAcc = { legit: 0, flood: 0, smart: 0 };
+
+      let totalReq = 0;
+      let totalBlocked = 0;
+      let totalFp = 0;
+      let recentLegit = [];
+      let recentBad = [];
+
+      let loadEma = 12;
+      let health = 100;
+      let lastTs = 0;
+      let uiAcc = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3000);
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = Math.max(300, rect.width);
+        ch = Math.max(240, rect.height);
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function pushWindow(arr, val) {
+        arr.push(val);
+        if (arr.length > 36) arr.shift();
+      }
+
+      function avgWindow(arr, fallback) {
+        if (arr.length === 0) return fallback;
+        let sum = 0;
+        for (let i = 0; i < arr.length; i++) sum += arr[i];
+        return Math.round((sum / arr.length) * 100);
+      }
+
+      function renderWaveButtons() {
+        waveBar.innerHTML = "";
+        WAVES.forEach((w) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "wave-btn" + (w.id === activeWave.id ? " active" : "");
+
+          const k = document.createElement("div");
+          k.className = "wave-kicker";
+          k.textContent = w.kicker + (visitedWaves.has(w.id) ? " [OK]" : "");
+
+          const n = document.createElement("div");
+          n.className = "wave-name";
+          n.textContent = w.name;
+
+          btn.appendChild(k);
+          btn.appendChild(n);
+          btn.addEventListener("click", () => {
+            activeWave = w;
+            visitedWaves.add(w.id);
+            waveBadge.textContent = "Хвиля: " + w.name;
+            renderWaveButtons();
+          });
+          waveBar.appendChild(btn);
+        });
+      }
+
+      function evalWaf(type) {
+        const rate = parseInt(rateRange.value, 10);
+        const rep = optRep.checked;
+        let blockProb = 0;
+        let reason = "";
+
+        if (type === "legit") {
+          const rlFp = rate < 45 ? Math.min(0.55, (45 - rate) / 55) : 0;
+          const jsFp = jsMode === "strict" ? 0.17 : jsMode === "soft" ? 0.04 : 0;
+          const repFp = rep ? 0.03 : 0;
+          blockProb = 1 - (1 - rlFp) * (1 - jsFp) * (1 - repFp);
+          if (blockProb > 0) reason = "FP";
+        } else if (type === "flood") {
+          const rlCatch = Math.max(0.05, Math.min(0.94, 1 - (rate - 20) / 185));
+          const jsCatch = jsMode === "strict" ? 0.96 : jsMode === "soft" ? 0.86 : 0;
+          const repCatch = rep ? 0.45 : 0;
+          blockProb = 1 - (1 - rlCatch) * (1 - jsCatch) * (1 - repCatch);
+          reason = "429/403";
+        } else {
+          const rlCatch = Math.max(0.02, Math.min(0.42, 0.46 - rate / 450));
+          const jsCatch = jsMode === "strict" ? 0.86 : jsMode === "soft" ? 0.48 : 0;
+          const repCatch = rep ? 0.52 : 0;
+          blockProb = 1 - (1 - rlCatch) * (1 - jsCatch) * (1 - repCatch);
+          reason = "CHAL";
+        }
+
+        return { blocked: Math.random() < blockProb, reason };
+      }
+
+      function spawnParticle(type) {
+        if (particles.length > 140) return;
+        const speedBase = type === "flood" ? 195 : type === "smart" ? 155 : 140;
+        const yPad = 36;
+        const color = type === "legit" ? "#00e5a0" : type === "flood" ? "#fb7185" : "#fbbf24";
+        particles.push({
+          type,
+          x: 16,
+          y: yPad + Math.random() * (ch - yPad * 2),
+          vx: speedBase + Math.random() * 45,
+          vy: (Math.random() - 0.5) * 18,
+          r: type === "legit" ? 4.2 : 4.5,
+          color,
+          checked: false,
+          blocked: false,
+          alpha: 1,
+          tag: ""
+        });
+      }
+
+      function addRing(x, y, color, maxR) {
+        if (rings.length > 36) rings.shift();
+        rings.push({ x, y, r: 4, maxR, color, alpha: 0.75 });
+      }
+
+      function updateAdvice(cpu, ux) {
+        if (cpu >= 88) {
+          liveAdvice.textContent = "Origin перевантажений: зменшуй шум ботів на WAF (ліміт, JS-челлендж, репутація) або вмикай кешування статики.";
+          liveAdvice.style.color = "var(--danger)";
+        } else if (ux < 80) {
+          liveAdvice.textContent = "Фільтри закручені надто жорстко: частина реальних користувачів відвалюється. Спробуй пом'якшити ліміт або режим челленджу.";
+          liveAdvice.style.color = "var(--warn)";
+        } else if (activeWave.id === "botnet" && jsMode === "off" && !optRep.checked) {
+          liveAdvice.textContent = "Розподілений ботнет тримає низький RPS на IP і часто обходить самий лише Rate Limiting.";
+          liveAdvice.style.color = "var(--warn)";
+        } else {
+          liveAdvice.textContent = "Баланс стабільний: Origin витримує потік, а більшість реальних користувачів проходить без перешкод.";
+          liveAdvice.style.color = "var(--accent)";
+        }
+      }
+
+      function updateHud() {
+        const cpu = Math.min(100, Math.round(loadEma));
+        const hl = Math.round(health);
+        const ux = avgWindow(recentLegit, 100);
+        const blk = avgWindow(recentBad, 0);
+
+        hudCpu.textContent = cpu + "%";
+        hudCpu.className = "hud-val " + (cpu >= 85 ? "c-bad" : cpu >= 65 ? "c-warn" : "c-ok");
+
+        hudHealth.textContent = hl + "%";
+        hudHealth.className = "hud-val " + (hl < 45 ? "c-bad" : hl < 80 ? "c-warn" : "c-ok");
+
+        hudUx.textContent = ux + "%";
+        hudUx.className = "hud-val " + (ux < 75 ? "c-bad" : ux < 88 ? "c-warn" : "c-ok");
+
+        hudBlock.textContent = blk + "%";
+        hudBlock.className = "hud-val " + (activeWave.id === "normal" ? "c-info" : blk >= 75 ? "c-ok" : blk >= 45 ? "c-warn" : "c-bad");
+
+        stTotal.textContent = String(totalReq);
+        stBlocked.textContent = String(totalBlocked);
+        stFp.textContent = String(totalFp);
+
+        updateAdvice(cpu, ux);
+      }
+
+      function step(dt) {
+        const wafX = cw * 0.48;
+        const srvX = cw * 0.81;
+        const srvW = Math.min(126, Math.max(88, cw * 0.16));
+        const srvH = 128;
+        const srvTop = (ch - srvH) / 2;
+
+        // Spawn wave particles
+        spawnAcc.legit += activeWave.legit * dt;
+        spawnAcc.flood += activeWave.flood * dt;
+        spawnAcc.smart += activeWave.smart * dt;
+
+        ["legit", "flood", "smart"].forEach((t) => {
+          while (spawnAcc[t] >= 1) {
+            spawnParticle(t);
+            spawnAcc[t] -= 1;
+          }
+        });
+
+        // Exponential decay for Origin CPU
+        loadEma *= Math.exp(-dt * 0.92);
+
+        const nextParticles = [];
+        const cacheMult = optCache.checked ? 0.62 : 1.0;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          if (!p.checked && p.x >= wafX) {
+            p.checked = true;
+            totalReq++;
+            const verdict = evalWaf(p.type);
+
+            if (p.type === "legit") pushWindow(recentLegit, verdict.blocked ? 0 : 1);
+            else pushWindow(recentBad, verdict.blocked ? 1 : 0);
+
+            if (verdict.blocked) {
+              p.blocked = true;
+              p.color = "#38bdf8";
+              p.vx = -(65 + Math.random() * 55);
+              p.vy = (Math.random() < 0.5 ? -1 : 1) * (55 + Math.random() * 75);
+              p.tag = verdict.reason;
+              totalBlocked++;
+              if (p.type === "legit") totalFp++;
+              addRing(wafX, p.y, "#38bdf8", 16);
+            }
+          }
+
+          if (p.blocked) {
+            p.alpha -= dt * 1.45;
+            if (p.alpha > 0.04) nextParticles.push(p);
+            continue;
+          }
+
+          // Smooth pull toward Origin box after WAF
+          if (p.checked) {
+            const targetY = ch / 2 + (Math.sin(i * 1.7) * 32);
+            p.vy += (targetY - p.y) * dt * 2.2;
+          }
+
+          if (p.x >= srvX - 4) {
+            const w = p.type === "legit" ? 3.2 : p.type === "flood" ? 5.6 : 6.8;
+            loadEma = Math.min(130, loadEma + w * cacheMult);
+            const ringColor = p.type === "legit" ? "#00e5a0" : p.type === "flood" ? "#fb7185" : "#fbbf24";
+            addRing(srvX + 4, Math.max(srvTop + 12, Math.min(srvTop + srvH - 12, p.y)), ringColor, 20);
+            continue;
+          }
+
+          nextParticles.push(p);
+        }
+        particles = nextParticles;
+
+        const nextRings = [];
+        for (let i = 0; i < rings.length; i++) {
+          const r = rings[i];
+          r.r += dt * 42;
+          r.alpha -= dt * 1.5;
+          if (r.alpha > 0.04 && r.r < r.maxR) nextRings.push(r);
+        }
+        rings = nextRings;
+
+        // Health response to load
+        if (loadEma >= 88) health = Math.max(0, health - dt * 9.5);
+        else if (loadEma >= 70) health = Math.max(0, health - dt * 2.2);
+        else health = Math.min(100, health + dt * 5.5);
+
+        uiAcc += dt;
+        if (uiAcc >= 0.14) {
+          updateHud();
+          uiAcc = 0;
+        }
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, cw, ch);
+
+        // Subtle grid
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+        ctx.lineWidth = 1;
+        for (let gx = 40; gx < cw; gx += 48) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ch); ctx.stroke();
+        }
+        for (let gy = 34; gy < ch; gy += 48) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cw, gy); ctx.stroke();
+        }
+
+        const wafX = cw * 0.48;
+        const srvX = cw * 0.81;
+        const srvW = Math.min(126, Math.max(88, cw * 0.16));
+        const srvH = 128;
+        const srvTop = (ch - srvH) / 2;
+
+        // Labels
+        ctx.font = "600 11px ui-monospace, monospace";
+        ctx.fillStyle = "#64748b";
+        ctx.textAlign = "left";
+        ctx.fillText("INTERNET / TRAFFIC", 14, 20);
+
+        // WAF barrier
+        const wafStrong = jsMode !== "off" || optRep.checked || parseInt(rateRange.value, 10) <= 60;
+        ctx.save();
+        ctx.strokeStyle = wafStrong ? "rgba(0, 229, 160, 0.75)" : "rgba(56, 189, 248, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(wafX, 30);
+        ctx.lineTo(wafX, ch - 18);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = wafStrong ? "#00e5a0" : "#38bdf8";
+        ctx.textAlign = "center";
+        ctx.fillText("WAF / EDGE", wafX, 20);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.fillText(`RL:${rateRange.value} | JS:${jsMode.toUpperCase()}`, wafX, ch - 6);
+
+        // Origin box
+        const cpu = Math.min(100, Math.round(loadEma));
+        const srvColor = cpu >= 85 ? "#fb7185" : cpu >= 65 ? "#fbbf24" : "#00e5a0";
+        ctx.fillStyle = "#0e1522";
+        ctx.strokeStyle = srvColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(srvX, srvTop, srvW, srvH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "700 12px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ORIGIN", srvX + srvW / 2, srvTop + 28);
+        ctx.fillStyle = srvColor;
+        ctx.font = "700 22px ui-monospace, monospace";
+        ctx.fillText(cpu + "%", srvX + srvW / 2, srvTop + 62);
+
+        // CPU bar inside origin
+        const barW = srvW - 24;
+        const barX = srvX + 12;
+        const barY = srvTop + 80;
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(barX, barY, barW, 8);
+        ctx.fillStyle = srvColor;
+        ctx.fillRect(barX, barY, barW * (cpu / 100), 8);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.fillText(cpu >= 85 ? "OVERLOAD" : optCache.checked ? "CACHE ON" : "DIRECT", srvX + srvW / 2, srvTop + 109);
+
+        // Impact rings
+        for (let i = 0; i < rings.length; i++) {
+          const r = rings[i];
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = Math.max(0, r.alpha);
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Particles
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (!paused) step(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function resetSim() {
+        particles = [];
+        rings = [];
+        spawnAcc = { legit: 0, flood: 0, smart: 0 };
+        totalReq = 0;
+        totalBlocked = 0;
+        totalFp = 0;
+        recentLegit = [];
+        recentBad = [];
+        loadEma = 12;
+        health = 100;
+        paused = false;
+        pauseBtn.textContent = "Пауза";
+        updateHud();
+      }
+
+      rateRange.addEventListener("input", () => {
+        rateVal.textContent = `${rateRange.value} req/s`;
+      });
+
+      jsBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          jsBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          jsMode = btn.dataset.js;
+        });
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        paused = !paused;
+        pauseBtn.textContent = paused ? "Продовжити" : "Пауза";
+      });
+
+      resetBtn.addEventListener("click", resetSim);
+
+      markDoneBtn.addEventListener("click", () => {
+        if (visitedWaves.size < 3) {
+          showToast(`Перевір хоча б 3 хвилі трафіку (зараз ${visitedWaves.size}/3)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, {
+            waves: visitedWaves.size,
+            health: Math.round(health),
+            ux: avgWindow(recentLegit, 100)
+          });
+        }
+        showToast("[OK] Вправу #20 збережено у BritvaSec Lab - усі 20 модулів готові!");
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+      renderWaveButtons();
+      updateHud();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
