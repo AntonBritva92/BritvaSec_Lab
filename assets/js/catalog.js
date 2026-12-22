@@ -191,7 +191,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 4: Хардкор",
     tags: ["AI Security", "OWASP LLM"],
     file: "tools/17-prompt-injection.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "18-ciso-budget",
@@ -202,7 +202,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 4: Хардкор",
     tags: ["ризики", "управління"],
     file: "tools/18-ciso-budget.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "19-mini-soc",
@@ -213,7 +213,7 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 4: Хардкор",
     tags: ["SIEM", "логи", "SOC"],
     file: "tools/19-mini-soc.html",
-    status: "soon"
+    status: "ready"
   },
   {
     id: "20-ddos-waf",
@@ -224,6 +224,6 @@ window.CYBER_CATALOG = [
     levelName: "Рівень 4: Хардкор",
     tags: ["DDoS", "WAF", "Canvas"],
     file: "tools/20-ddos-waf.html",
-    status: "soon"
+    status: "ready"
   }
 ];
