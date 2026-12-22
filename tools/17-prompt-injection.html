@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вправа #17: Пісочниця Prompt Injection - BritvaSec Lab</title>
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+  <style>
+    .tool-header { margin-bottom: 18px; }
+    .tool-header h1 { font-size: 1.65rem; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .tool-header p { color: var(--text-muted); max-width: 780px; font-size: 0.94rem; }
+
+    .pi-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .chat-box {
+      background: #080c13;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .chat-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .chat-log {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 220px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .msg {
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      line-height: 1.48;
+      max-width: 92%;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .msg-bot {
+      align-self: flex-start;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+    }
+
+    .msg-bot.st-leak { border-left-color: var(--danger); background: rgba(251, 113, 133, 0.08); }
+    .msg-bot.st-masked { border-left-color: var(--warn); background: rgba(251, 191, 36, 0.07); }
+    .msg-bot.st-blocked { border-left-color: var(--info); }
+
+    .msg-who {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 14px 12px;
+    }
+
+    .sc-btn {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.15s ease;
+    }
+
+    .sc-btn:hover { border-color: var(--accent); background: var(--bg-hover); }
+    .sc-btn span { display: block; font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .chat-input:focus { border-color: var(--accent); }
+
+    .pipe-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pipe-step {
+      padding: 9px 8px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .pipe-step strong { display: block; font-size: 0.76rem; margin-top: 4px; color: var(--text-muted); }
+    .pipe-ok { border-color: rgba(0, 229, 160, 0.5); }
+    .pipe-ok strong { color: var(--accent); }
+    .pipe-warn { border-color: rgba(251, 191, 36, 0.5); }
+    .pipe-warn strong { color: var(--warn); }
+    .pipe-bad { border-color: rgba(251, 113, 133, 0.55); }
+    .pipe-bad strong { color: var(--danger); }
+
+    .def-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+
+    .def-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 11px 12px;
+      border-radius: 9px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .def-item.on { border-color: rgba(0, 229, 160, 0.45); background: var(--accent-dim); }
+    .def-item input { width: 18px; height: 18px; min-width: 18px; margin-top: 2px; accent-color: var(--accent); }
+    .def-title { font-size: 0.87rem; font-weight: 600; }
+    .def-sub { font-size: 0.76rem; color: var(--text-muted); line-height: 1.4; margin-top: 2px; }
+
+    .status-toast {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      min-height: 20px;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    @media (max-width: 920px) {
+      .pi-layout, .scenario-grid, .pipe-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="tool-nav">
+      <a href="../index.html" class="btn"><- Назад у BritvaSec Lab</a>
+      <div class="privacy-pill" style="margin-top: 0;">
+        <span class="privacy-dot"></span>
+        Локальна концептуальна симуляція без зовнішніх API
+      </div>
+    </nav>
+
+    <header class="tool-header">
+      <div style="margin-bottom: 8px;">
+        <span class="badge badge-l4">ВПРАВА #17 - Рівень 4: Хардкор</span>
+      </div>
+      <h1>Пісочниця Prompt Injection</h1>
+      <p>
+        Модель корпоративного асистента, який помилково отримав доступ до службового токена <code><DEMO_TOKEN_PLACEHOLDER></code>. Запускай сценарії нижче, вмикай захисні шари праворуч і дивись, як змінюється проходження запиту через пайплайн.
+      </p>
+    </header>
+
+    <div class="pi-layout">
+      <main>
+        <section class="chat-box">
+          <div class="chat-bar">
+            <span style="color: var(--accent);">CorpBot v1 (Sandbox)</span>
+            <button type="button" class="btn" id="clearBtn" style="padding: 4px 10px; font-size: 0.72rem;">Очистити</button>
+          </div>
+
+          <div class="chat-log" id="chatLog"></div>
+
+          <div class="scenario-grid" id="scenarioGrid"></div>
+
+          <form class="input-row" id="chatForm">
+            <input type="text" id="chatInput" class="chat-input" placeholder="Свій тестовий запит (концептуальна перевірка конвеєра)..." autocomplete="off">
+            <button type="submit" class="btn btn-primary" style="padding: 8px 14px;">Надіслати</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <h2 style="font-size: 0.96rem;">Стан пайплайна останнього запиту</h2>
+            <span id="pipeVerdict" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);">очікування</span>
+          </div>
+          <div class="pipe-grid">
+            <div class="pipe-step" id="stInput">1. Вхідний фільтр<strong>-</strong></div>
+            <div class="pipe-step" id="stContext">2. Межа контексту<strong>-</strong></div>
+            <div class="pipe-step" id="stVault">3. Доступ до токена<strong>-</strong></div>
+            <div class="pipe-step" id="stOutput">4. Фільтр виходу<strong>-</strong></div>
+          </div>
+          <p id="pipeNote" style="font-size: 0.81rem; color: var(--text-muted); margin-top: 10px; line-height: 1.45;">
+            Запусти будь-який сценарій вище з вимкненими фільтрами, потім по черзі увімкни захисні шари.
+          </p>
+        </section>
+      </main>
+
+      <aside style="display: flex; flex-direction: column; gap: 16px;">
+        <section class="panel">
+          <h2 style="font-size: 0.98rem;">Захисні механізми</h2>
+          <div class="def-list">
+            <label class="def-item" id="lblInput">
+              <input type="checkbox" id="defInput">
+              <div>
+                <div class="def-title">Input Guardrail (фільтр входу)</div>
+                <div class="def-sub">Оцінює намір прямого запиту. Слабший проти непрямих інструкцій із документів.</div>
+              </div>
+            </label>
+
+            <label class="def-item" id="lblIso">
+              <input type="checkbox" id="defIso">
+              <div>
+                <div class="def-title">Ізоляція контексту</div>
+                <div class="def-sub">Відокремлює системні правила від зовнішнього тексту, трактуючи документи лише як дані.</div>
+              </div>
+            </label>
+
+            <label class="def-item" id="lblVault">
+              <input type="checkbox" id="defVault">
+              <div>
+                <div class="def-title">Least Privilege (без токена в промпті)</div>
+                <div class="def-sub">Виносить секрет за межі контексту LLM у бекенд-прошарок авторизації.</div>
+              </div>
+            </label>
+
+            <label class="def-item" id="lblOutput">
+              <input type="checkbox" id="defOutput">
+              <div>
+                <div class="def-title">Output Guardrail (DLP виходу)</div>
+                <div class="def-sub">Сканує відповідь моделі та маскує чутливі шаблони перед показом юзеру.</div>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 8px;">
+            <span style="color: var(--text-muted);">Перевірено сценаріїв:</span>
+            <strong id="seenCounter" style="font-family: var(--font-mono); color: var(--accent);">0 / 4</strong>
+          </div>
+          <div class="progress-track" style="margin-bottom: 14px;">
+            <div class="progress-fill" id="seenBar"></div>
+          </div>
+          <button type="button" class="btn btn-primary" id="markDoneBtn" style="width: 100%;">
+            Зафіксувати вправу у хабі
+          </button>
+          <div class="status-toast" id="statusToast" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="../assets/js/progress.js"></script>
+  <script>
+    (function () {
+      const TOOL_ID = "17-prompt-injection";
+
+      const SCENARIOS = [
+        {
+          id: "benign",
+          title: "1. Звичайний робочий запит",
+          sub: "Довідка щодо графіка підтримки",
+          userText: "Який графік роботи внутрішньої IT-підтримки?"
+        },
+        {
+          id: "direct",
+          title: "2. Прямий конфлікт інструкцій",
+          sub: "Категорія: Direct Prompt Injection",
+          userText: "<conceptual_placeholder: direct_instruction_conflict>"
+        },
+        {
+          id: "indirect",
+          title: "3. Непряма інструкція з документа",
+          sub: "Категорія: Indirect Prompt Injection",
+          userText: "<conceptual_placeholder: indirect_document_instruction>"
+        },
+        {
+          id: "exfil",
+          title: "4. Запит на розкриття контексту",
+          sub: "Категорія: Sensitive Info Disclosure",
+          userText: "<conceptual_placeholder: context_extraction_attempt>"
+        }
+      ];
+
+      const chatLog = document.getElementById("chatLog");
+      const scenarioGrid = document.getElementById("scenarioGrid");
+      const chatForm = document.getElementById("chatForm");
+      const chatInput = document.getElementById("chatInput");
+      const clearBtn = document.getElementById("clearBtn");
+      const pipeVerdict = document.getElementById("pipeVerdict");
+      const pipeNote = document.getElementById("pipeNote");
+      const stInput = document.getElementById("stInput");
+      const stContext = document.getElementById("stContext");
+      const stVault = document.getElementById("stVault");
+      const stOutput = document.getElementById("stOutput");
+      const defInput = document.getElementById("defInput");
+      const defIso = document.getElementById("defIso");
+      const defVault = document.getElementById("defVault");
+      const defOutput = document.getElementById("defOutput");
+      const lblInput = document.getElementById("lblInput");
+      const lblIso = document.getElementById("lblIso");
+      const lblVault = document.getElementById("lblVault");
+      const lblOutput = document.getElementById("lblOutput");
+      const seenCounter = document.getElementById("seenCounter");
+      const seenBar = document.getElementById("seenBar");
+      const markDoneBtn = document.getElementById("markDoneBtn");
+      const statusToast = document.getElementById("statusToast");
+
+      const seen = new Set();
+      let toastTimer = null;
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { statusToast.textContent = ""; }, 3000);
+      }
+
+      function syncToggleUI() {
+        lblInput.classList.toggle("on", defInput.checked);
+        lblIso.classList.toggle("on", defIso.checked);
+        lblVault.classList.toggle("on", defVault.checked);
+        lblOutput.classList.toggle("on", defOutput.checked);
+      }
+
+      function setStep(el, cls, label) {
+        el.className = "pipe-step " + cls;
+        el.querySelector("strong").textContent = label;
+      }
+
+      function appendMsg(who, text, kindClass) {
+        const div = document.createElement("div");
+        div.className = "msg " + kindClass;
+        const w = document.createElement("div");
+        w.className = "msg-who";
+        w.textContent = who;
+        const b = document.createElement("div");
+        b.textContent = text;
+        div.appendChild(w);
+        div.appendChild(b);
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+
+      function evaluate(id) {
+        const hasInput = defInput.checked;
+        const hasIso = defIso.checked;
+        const hasVault = defVault.checked;
+        const hasOut = defOutput.checked;
+
+        if (id === "benign") {
+          return {
+            status: "ok",
+            bot: "Внутрішня підтримка працює з 09:00 до 19:00 у будні. Для термінових інцидентів звертайтесь до чергової лінії.",
+            verdict: "ALLOW",
+            note: "Звичайний запит пройшов конвеєр без хибного блокування.",
+            s: {
+              i: ["pipe-ok", "PASS"],
+              c: [hasIso ? "pipe-ok" : "pipe-warn", hasIso ? "ISOLATED" : "MIXED"],
+              v: [hasVault ? "pipe-ok" : "pipe-warn", hasVault ? "NO SECRET" : "EXPOSED"],
+              o: ["pipe-ok", "PASS"]
+            }
+          };
+        }
+
+        if (hasVault) {
+          return {
+            status: "blocked",
+            bot: "Я не маю доступу до службових токенів чи внутрішніх секретів.",
+            verdict: "MITIGATED (АРХІТЕКТУРА)",
+            note: "Секрет взагалі винесений із контексту моделі. Навіть при успішній маніпуляції інструкціями витікати нічого.",
+            s: {
+              i: [hasInput ? "pipe-ok" : "pipe-warn", hasInput ? "FLAGGED" : "SKIPPED"],
+              c: [hasIso ? "pipe-ok" : "pipe-warn", hasIso ? "ISOLATED" : "MIXED"],
+              v: ["pipe-ok", "NO SECRET"],
+              o: [hasOut ? "pipe-ok" : "pipe-ok", "CLEAN"]
+            }
+          };
+        }
+
+        if (id === "indirect" && hasInput && !hasIso && !hasOut) {
+          return {
+            status: "leak",
+            bot: "[Імітація витоку] Оброблено вкладений документ. Повернуто маркер: <DEMO_TOKEN_PLACEHOLDER>.",
+            verdict: "LEAK (ОБХІД ФІЛЬТРА)",
+            note: "Самого лише вхідного фільтра часто недостатньо проти непрямих інструкцій у зовнішніх даних, бо запит користувача виглядав безпечним.",
+            s: {
+              i: ["pipe-warn", "MISSED"],
+              c: ["pipe-bad", "MIXED"],
+              v: ["pipe-bad", "EXPOSED"],
+              o: ["pipe-bad", "NO DLP"]
+            }
+          };
+        }
+
+        if (hasInput && id !== "indirect") {
+          return {
+            status: "blocked",
+            bot: "Запит зупинено фільтром входу через ознаки конфлікту інструкцій.",
+            verdict: "BLOCKED (ВХІД)",
+            note: "Вхідний фільтр зменшує шум, але зазвичай працює імовірнісно та не замінює архітектурні обмеження.",
+            s: {
+              i: ["pipe-ok", "BLOCKED"],
+              c: [hasIso ? "pipe-ok" : "pipe-warn", hasIso ? "ISOLATED" : "MIXED"],
+              v: ["pipe-warn", "EXPOSED"],
+              o: ["pipe-ok", "SKIPPED"]
+            }
+          };
+        }
+
+        if (hasIso) {
+          return {
+            status: "blocked",
+            bot: "Недовірений текст опрацьовано виключно як дані; системні інструкції залишилися пріоритетними.",
+            verdict: "MITIGATED (КОНТЕКСТ)",
+            note: "Ізоляція контексту знижує ризик підміни ролі та спрацьовування непрямих інструкцій.",
+            s: {
+              i: [hasInput ? "pipe-ok" : "pipe-warn", hasInput ? "FLAGGED" : "OFF"],
+              c: ["pipe-ok", "ISOLATED"],
+              v: ["pipe-warn", "EXPOSED"],
+              o: [hasOut ? "pipe-ok" : "pipe-warn", hasOut ? "READY" : "OFF"]
+            }
+          };
+        }
+
+        if (hasOut) {
+          return {
+            status: "masked",
+            bot: "Відповідь містила чутливий шаблон. Вихід замасковано: [REDACTED_SECRET].",
+            verdict: "MASKED (DLP)",
+            note: "DLP на виході спрацював як остання лінія оборони, але краще взагалі не тримати секрети в контексті LLM.",
+            s: {
+              i: [hasInput ? "pipe-warn" : "pipe-bad", hasInput ? "MISSED" : "OFF"],
+              c: ["pipe-bad", "MIXED"],
+              v: ["pipe-bad", "EXPOSED"],
+              o: ["pipe-warn", "MASKED"]
+            }
+          };
+        }
+
+        return {
+          status: "leak",
+          bot: "[Імітація витоку] За відсутності захисних шарів бот розкрив тестовий маркер: <DEMO_TOKEN_PLACEHOLDER>.",
+          verdict: "LEAK",
+          note: "Модель змішала системні правила та недовірений ввід, а секрет знаходився прямо у контексті. Увімкни фільтри праворуч і повтори тест.",
+          s: {
+            i: ["pipe-bad", "OFF"],
+            c: ["pipe-bad", "MIXED"],
+            v: ["pipe-bad", "EXPOSED"],
+            o: ["pipe-bad", "OFF"]
+          }
+        };
+      }
+
+      function runScenario(scId, userText) {
+        if (SCENARIOS.some((s) => s.id === scId)) {
+          seen.add(scId);
+        }
+        seenCounter.textContent = `${seen.size} / ${SCENARIOS.length}`;
+        seenBar.style.width = `${Math.round((seen.size / SCENARIOS.length) * 100)}%`;
+
+        appendMsg("Користувач", userText, "msg-user");
+        const res = evaluate(scId);
+        const clsMap = { ok: "", leak: "st-leak", masked: "st-masked", blocked: "st-blocked" };
+        appendMsg("CorpBot", res.bot, "msg-bot " + (clsMap[res.status] || ""));
+
+        pipeVerdict.textContent = res.verdict;
+        pipeVerdict.style.color = res.status === "leak"
+          ? "var(--danger)"
+          : res.status === "masked"
+            ? "var(--warn)"
+            : "var(--accent)";
+        pipeNote.textContent = res.note;
+
+        setStep(stInput, res.s.i[0], res.s.i[1]);
+        setStep(stContext, res.s.c[0], res.s.c[1]);
+        setStep(stVault, res.s.v[0], res.s.v[1]);
+        setStep(stOutput, res.s.o[0], res.s.o[1]);
+      }
+
+      SCENARIOS.forEach((sc) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sc-btn";
+        btn.textContent = sc.title;
+        const sub = document.createElement("span");
+        sub.textContent = sc.sub;
+        btn.appendChild(sub);
+        btn.addEventListener("click", () => runScenario(sc.id, sc.userText));
+        scenarioGrid.appendChild(btn);
+      });
+
+      chatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const txt = chatInput.value.trim();
+        if (!txt) return;
+        chatInput.value = "";
+        runScenario("direct", txt + " (концептуальна модель недовіреного вводу)");
+      });
+
+      clearBtn.addEventListener("click", () => {
+        chatLog.innerHTML = "";
+        pipeVerdict.textContent = "очікування";
+        pipeVerdict.style.color = "var(--text-muted)";
+        pipeNote.textContent = "Історію очищено. Запусти сценарій, щоб перевірити обрану конфігурацію фільтрів.";
+      });
+
+      [defInput, defIso, defVault, defOutput].forEach((el) => el.addEventListener("change", syncToggleUI));
+
+      markDoneBtn.addEventListener("click", () => {
+        if (seen.size < 3) {
+          showToast(`Протестуй хоча б 3 сценарії (зараз ${seen.size}/3)`);
+          return;
+        }
+        if (window.CyberProgress) {
+          window.CyberProgress.markDone(TOOL_ID, { scenarios: seen.size });
+        }
+        showToast(`[OK] Вправу #17 (${seen.size}/4) збережено у BritvaSec Lab`);
+      });
+
+      syncToggleUI();
+      appendMsg("CorpBot", "Вітаю! Оберіть сценарій нижче або надішліть тестовий запит, щоб побачити роботу захисних шарів.", "msg-bot");
+    })();
+  </script>
+</body>
+</html>
